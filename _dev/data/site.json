@@ -1,0 +1,48 @@
+{
+ "name": "Dream Heights Infratech",
+ "shortName": "Dream Heights",
+ "legalName": null,
+ "founded": null,
+ "gstin": null,
+ "udyam": null,
+ "url": "https://www.dhinfratech.in",
+ "phone": "+917015684122",
+ "phoneDisplay": "+91 70156 84122",
+ "whatsapp": "917015684122",
+ "email": "infratechdh@gmail.com",
+ "address": {
+  "line1": "#33, Near Sapient Public School",
+  "line2": "Vasudev Pura, Pinjore",
+  "locality": "Pinjore",
+  "district": "Panchkula",
+  "region": "Haryana",
+  "postalCode": "134102",
+  "country": "IN"
+ },
+ "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Dream+Heights+Infratech+Pinjore",
+ "geo": null,
+ "hours": null,
+ "social": {
+  "facebook": "https://www.facebook.com/infratech.dh",
+  "instagram": "https://www.instagram.com/dreamheightsinfratech"
+ },
+ "heroSlides": [
+  [
+   "cafe-well-being-back-to-source",
+   10
+  ],
+  [
+   "royal-green-homes",
+   0
+  ],
+  [
+   "sun-industries",
+   0
+  ],
+  [
+   "vasudev-print-pack",
+   0
+  ]
+ ],
+ "formEndpoint": null
+}

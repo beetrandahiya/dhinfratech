@@ -1,0 +1,632 @@
+[
+ {
+  "slug": "cafe-well-being-back-to-source",
+  "title": "Café well-being",
+  "client": "Back To Source",
+  "clientLogo": "images/clients/back-to-source.webp",
+  "categories": [
+   "interiors"
+  ],
+  "town": "Chandigarh",
+  "state": "Chandigarh",
+  "status": "completed",
+  "start": "2021-03",
+  "end": "2021-10",
+  "scope": "Interior design and fit-out",
+  "size": null,
+  "units": null,
+  "value": 1000000,
+  "architect": null,
+  "summary": "Interior design and fit-out for café well-being, a Back To Source café in Chandigarh.",
+  "description": [
+   "A modern café interior with classic European touches: curved timber walls with cove lighting, rattan pendants, lime-plaster finishes and a full coffee bar."
+  ],
+  "featured": 1,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-01",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Shopfront at night"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-02",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Seating along the tiled wall"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-03",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Rattan pendants over the main aisle"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-04",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Planter and timber-panelled wall"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-05",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Evening service, lamps on"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-06",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "construction",
+    "caption": "Counter area during final fit-out"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-07",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Entrance and planters"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-08",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Coffee bar with espresso machine"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-09",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "construction",
+    "caption": "Bar counter before handover"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-10",
+    "w": 1600,
+    "h": 900,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "finished",
+    "caption": "Signage, café well-being"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-11",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Curved timber wall with cove lighting",
+    "cover": true
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-12",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Seating bay under rattan lamps"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-13",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Lime-plaster wall and wave detail"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-14",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Dining hall, looking towards the street"
+   },
+   {
+    "file": "images/projects/cafe-well-being-back-to-source/cafe-well-being-back-to-source-15",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "finished",
+    "caption": "Wave-profile timber seating"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "omaxe-celestia-premier-3b",
+  "title": "Omaxe Celestia Premier, Phase 3B",
+  "client": "Omaxe New Chandigarh Extension",
+  "clientLogo": "images/clients/omaxe.webp",
+  "categories": [
+   "residential"
+  ],
+  "town": "Sector 115, Mohali",
+  "state": "Punjab",
+  "status": "completed",
+  "start": "2021-03",
+  "end": "2022-12",
+  "scope": "Civil construction",
+  "size": null,
+  "units": "40 flats (3BHK)",
+  "value": 17000000,
+  "architect": null,
+  "summary": "Forty 3BHK flats in a residential block for Omaxe in Sector 115, Mohali.",
+  "description": [],
+  "featured": 5,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/omaxe-celestia-premier-3b/omaxe-celestia-premier-3b-01",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Frame up to the third floor"
+   },
+   {
+    "file": "images/projects/omaxe-celestia-premier-3b/omaxe-celestia-premier-3b-02",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Block frame from the approach road"
+   },
+   {
+    "file": "images/projects/omaxe-celestia-premier-3b/omaxe-celestia-premier-3b-03",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Ground-floor slab and boundary wall"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "vasudev-print-pack",
+  "title": "Vasudev Print Pack",
+  "client": "Vasudev Print Pack Pvt. Ltd.",
+  "clientLogo": null,
+  "categories": [
+   "industrial"
+  ],
+  "town": "Dera Bassi",
+  "state": "Punjab",
+  "status": "completed",
+  "start": "2022-01",
+  "end": "2023-02",
+  "scope": "Office and factory building",
+  "size": 100000,
+  "sizePlus": true,
+  "units": null,
+  "value": 25000000,
+  "architect": null,
+  "summary": "A multi-storey office and factory building for a printing and packaging plant in Dera Bassi.",
+  "description": [],
+  "featured": 3,
+  "photos": [
+   {
+    "file": "images/projects/vasudev-print-pack/vasudev-print-pack-01",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Multi-storey frame with crew on site"
+   },
+   {
+    "file": "images/projects/vasudev-print-pack/vasudev-print-pack-02",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Columns rising above the second floor"
+   },
+   {
+    "file": "images/projects/vasudev-print-pack/vasudev-print-pack-03",
+    "w": 768,
+    "h": 432,
+    "sizes": [
+     480,
+     768
+    ],
+    "stage": "construction",
+    "caption": "Brick infill between RCC columns"
+   },
+   {
+    "file": "images/projects/vasudev-print-pack/vasudev-print-pack-04",
+    "w": 576,
+    "h": 324,
+    "sizes": [
+     480,
+     576
+    ],
+    "stage": "construction",
+    "caption": "Foundation concrete going in"
+   },
+   {
+    "file": "images/projects/vasudev-print-pack/vasudev-print-pack-05",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "finished",
+    "caption": "Office floor with timber-framed glass partitions"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "royal-green-homes",
+  "title": "Royal Green Homes",
+  "client": "Royal Green Realty",
+  "clientLogo": "images/clients/royal-green-realty.webp",
+  "categories": [
+   "residential"
+  ],
+  "town": "Bahadurgarh",
+  "state": "Haryana",
+  "status": "ongoing",
+  "start": "2023-03",
+  "end": null,
+  "scope": "Villa construction",
+  "size": null,
+  "units": null,
+  "value": 25000000,
+  "architect": null,
+  "summary": "Deluxe villas for Royal Green Realty in Bahadurgarh.",
+  "description": [],
+  "featured": 4,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/royal-green-homes/royal-green-homes-01",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Slab reinforcement before the pour"
+   },
+   {
+    "file": "images/projects/royal-green-homes/royal-green-homes-02",
+    "w": 1280,
+    "h": 720,
+    "sizes": [
+     480,
+     960,
+     1280
+    ],
+    "stage": "construction",
+    "caption": "Column cages going up"
+   },
+   {
+    "file": "images/projects/royal-green-homes/royal-green-homes-03",
+    "w": 720,
+    "h": 405,
+    "sizes": [
+     480,
+     720
+    ],
+    "stage": "construction",
+    "caption": "Roof slab with stair openings"
+   },
+   {
+    "file": "images/projects/royal-green-homes/royal-green-homes-04",
+    "w": 1600,
+    "h": 1051,
+    "sizes": [
+     480,
+     960,
+     1600
+    ],
+    "stage": "construction",
+    "caption": "Reinforcement mat, edge shuttering"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "sun-industries",
+  "title": "Sun Industries",
+  "client": "Sun Industries Pvt. Ltd.",
+  "clientLogo": null,
+  "categories": [
+   "industrial",
+   "interiors"
+  ],
+  "town": "Baddi",
+  "state": "Himachal Pradesh",
+  "status": "completed",
+  "start": "2022-04",
+  "end": "2022-07",
+  "scope": "Interior design and construction",
+  "size": null,
+  "units": null,
+  "value": 4500000,
+  "architect": null,
+  "summary": "Interior design and construction for Sun Industries in Baddi, finished ahead of the agreed date.",
+  "description": [],
+  "featured": 2,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/sun-industries/sun-industries-01",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "finished",
+    "caption": "Reception with timber slats and relief mural"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "axenic-print-pack",
+  "title": "Axenic Print Pack",
+  "client": "Axenic Print Pack Pvt. Ltd.",
+  "clientLogo": null,
+  "categories": [
+   "industrial"
+  ],
+  "town": "Pinjore",
+  "state": "Haryana",
+  "status": "completed",
+  "start": "2021-03",
+  "end": "2021-10",
+  "scope": "Print and packaging plant",
+  "size": null,
+  "units": null,
+  "value": 3500000,
+  "architect": null,
+  "summary": "A print and packaging plant in Pinjore.",
+  "description": [],
+  "featured": 6,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/axenic-print-pack/axenic-print-pack-01",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Two-storey frame, brickwork stacked for infill"
+   },
+   {
+    "file": "images/projects/axenic-print-pack/axenic-print-pack-02",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Structure complete, gate and boundary wall"
+   },
+   {
+    "file": "images/projects/axenic-print-pack/axenic-print-pack-03",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Front elevation after plaster"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "padam-print-pack",
+  "title": "Padam Print Pack",
+  "client": "Padam Print Pack Pvt. Ltd.",
+  "clientLogo": null,
+  "categories": [
+   "industrial"
+  ],
+  "town": "Baddi",
+  "state": "Himachal Pradesh",
+  "status": "completed",
+  "start": "2021-02",
+  "end": "2021-07",
+  "scope": "Design and construction",
+  "size": null,
+  "units": null,
+  "value": 3000000,
+  "architect": null,
+  "summary": "An industrial printing and packaging plant, designed and built to the client’s requirements.",
+  "description": [],
+  "featured": null,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/padam-print-pack/padam-print-pack-01",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Upper floor slab, materials staged"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "pp-labels",
+  "title": "PP Labels",
+  "client": "PP Labels",
+  "clientLogo": null,
+  "categories": [
+   "industrial"
+  ],
+  "town": "Pinjore",
+  "state": "Haryana",
+  "status": "completed",
+  "start": "2021-05",
+  "end": "2021-09",
+  "scope": null,
+  "size": null,
+  "units": null,
+  "value": 2000000,
+  "architect": null,
+  "summary": "A labels production unit in Pinjore.",
+  "description": [],
+  "featured": null,
+  "sizePlus": false,
+  "photos": [
+   {
+    "file": "images/projects/pp-labels/pp-labels-01",
+    "w": 1024,
+    "h": 576,
+    "sizes": [
+     480,
+     960,
+     1024
+    ],
+    "stage": "construction",
+    "caption": "Production hall, windows being glazed"
+   }
+  ],
+  "testimonial": null
+ },
+ {
+  "slug": "jbj-perfumes-rainwater-harvesting",
+  "title": "Rainwater harvesting, JBJ Perfumes",
+  "client": "JBJ Perfumes Pvt. Ltd.",
+  "clientLogo": "images/clients/jbj-perfumes.webp",
+  "categories": [
+   "infrastructure"
+  ],
+  "town": "Baddi",
+  "state": "Himachal Pradesh",
+  "status": "ongoing",
+  "start": "2023-02",
+  "end": null,
+  "scope": "Rainwater harvesting system",
+  "size": null,
+  "units": null,
+  "value": 1500000,
+  "architect": null,
+  "summary": "A rainwater harvesting system that collects roof water and stores it for later use.",
+  "description": [],
+  "featured": null,
+  "sizePlus": false,
+  "photos": [],
+  "testimonial": null
+ }
+]

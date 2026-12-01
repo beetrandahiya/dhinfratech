@@ -1,0 +1,5 @@
+# GitHub Pages (Jekyll) settings. Folders starting with "_" (like _dev) are never published.
+exclude:
+  - package.json
+  - README.md
+  - node_modules

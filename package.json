@@ -1,0 +1,11 @@
+{
+  "name": "dhinfratech",
+  "private": true,
+  "description": "Dream Heights Infratech website. Plain HTML/CSS/JS generated from _dev/data; served by GitHub Pages.",
+  "scripts": {
+    "build": "node _dev/tools/build.mjs",
+    "preview": "node _dev/tools/build.mjs --preview",
+    "admin": "node _dev/admin/server.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
