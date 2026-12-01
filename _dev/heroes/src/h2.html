@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero 2 · Fly through the name</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+body { background: var(--ink); }
+.fly { position: relative; height: 340vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--ink); color: #fff; }
+.photo { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.photo .kb { position: absolute; inset: -4%; animation: kb 22s ease-in-out infinite alternate; }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes kb { from { transform: translate3d(-1.5%, 0, 0) scale(1.02); } to { transform: translate3d(1.5%, -1%, 0) scale(1.08); } }
+.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10, 10, 9, .78) 0%, rgba(10, 10, 9, .15) 45%, rgba(10, 10, 9, .25) 100%); opacity: var(--shade, 0); }
+svg.over { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; overflow: visible; }
+.chrome { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; }
+.chrome > * { pointer-events: auto; }
+.chrome .top { position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); top: 100px; display: flex; justify-content: space-between; gap: 20px; align-items: start; }
+.chrome .top p { margin: 0; max-width: 36ch; color: rgba(255, 255, 255, .72); font-size: 1rem; text-align: right; }
+.chrome .bottom { position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: 84px; display: flex; justify-content: space-between; align-items: end; gap: 20px; font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); font-weight: 500; }
+.scroll-cue { display: grid; justify-items: center; gap: 10px; }
+.mouse { width: 26px; height: 40px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, .7); position: relative; }
+.mouse::after { content: ""; position: absolute; left: 50%; top: 8px; width: 3px; height: 8px; border-radius: 2px; background: var(--gold); transform: translateX(-50%); animation: wheel 1.6s var(--ease) infinite; }
+@keyframes wheel { 0% { opacity: 0; transform: translate(-50%, -4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 10px); } }
+.final { position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: 92px; display: grid; gap: 28px; align-items: end; opacity: 0; transform: translateY(30px); pointer-events: none; }
+.final.on { opacity: 1; transform: none; pointer-events: auto; transition: opacity .8s var(--ease-out), transform .8s var(--ease-out); }
+@media (min-width: 1000px) { .final { grid-template-columns: minmax(0, 1fr) auto; } }
+.final h1 { margin: 0; font-family: var(--condensed); font-weight: 400; font-size: clamp(3.6rem, 1rem + 9vw, 10rem); line-height: .86; letter-spacing: 0; text-transform: uppercase; }
+.final h1 em { font-style: normal; color: var(--gold); }
+.final p { margin: 18px 0 0; max-width: 46ch; color: rgba(255, 255, 255, .85); }
+.final .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.ph-tag { right: 76px; bottom: 120px; }
+@media (max-width: 700px) {
+  .chrome .top p { display: none; }
+  .chrome .bottom .side { display: none; }
+  .chrome .bottom { justify-content: center; }
+}
+</style>
+</head>
+<body>
+<!--BAR-DARK-->
+<main>
+<section class="fly" id="fly" aria-label="Dream Heights">
+  <div class="stage">
+    <div class="photo" id="photo"><div class="kb"><img src="assets/img/villa-dusk-1920.webp" srcset="assets/img/villa-dusk-960.webp 960w, assets/img/villa-dusk-1920.webp 1920w" sizes="100vw" alt="Modern house at dusk with its lights on" width="1920" height="1280" fetchpriority="high"></div></div>
+    <svg class="over" id="over" aria-hidden="true">
+      <defs><mask id="m" maskUnits="userSpaceOnUse" x="-50000" y="-50000" width="100000" height="100000"><rect x="-50000" y="-50000" width="100000" height="100000" fill="#fff"/><g id="mtext" fill="#000"></g></mask></defs>
+      <rect x="-50000" y="-50000" width="100000" height="100000" fill="#161515" mask="url(#m)"/>
+      <g id="otext" fill="none" stroke="#c1a45b" stroke-width="1.6"></g>
+    </svg>
+    <span class="ph-tag" id="phtag">Placeholder photo</span>
+    <div class="chrome" id="chrome">
+      <div class="top"><span class="pill glass">Civil &amp; interior contractors · Pinjore</span><p>Factories, homes and interiors across Haryana, Punjab, Himachal Pradesh and Chandigarh, built by our own engineers.</p></div>
+      <div class="bottom"><span class="side">Factories · Homes · Interiors</span><span class="scroll-cue"><span class="mouse"></span>Scroll to enter</span><span class="side">Est. Pinjore, Panchkula</span></div>
+    </div>
+    <div class="final" id="final">
+      <div><h1>Built <em>to stay.</em></h1><p>From a 40-flat block in Mohali to a 1,00,000 sq ft print plant in Dera Bassi. One team from foundation to handover.</p></div>
+      <div class="acts"><a class="btn btn-gold" href="#">Start a project <i><!--UP--></i></a><a class="btn btn-glass" href="#">See our work</a></div>
+    </div>
+  </div>
+</section>
+<!--AFTER-->
+</main>
+<!--SWITCH-->
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var fly = document.getElementById('fly'), svg = document.getElementById('over'), mt = document.getElementById('mtext'), ot = document.getElementById('otext');
+  var photo = document.getElementById('photo'), chrome = document.getElementById('chrome'), fin = document.getElementById('final');
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var origin = { x: 0, y: 0 }, smax = 60, layoutKey = '';
+
+  function textEl(str, parent) { var t = document.createElementNS(NS, 'text'); t.textContent = str; t.setAttribute('font-family', 'Tanker, Impact, sans-serif'); t.setAttribute('font-size', '400'); parent.appendChild(t); return t; }
+  function layout() {
+    var W = innerWidth, H = innerHeight, two = W / H < 1.05, key = (two ? 'two' : 'one') + Math.round(W / H * 20);
+    if (key === layoutKey) return measure();
+    layoutKey = key;
+    var vw = two ? 600 : 1600, vh = Math.round(vw * H / W);
+    svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    mt.textContent = ''; ot.textContent = '';
+    var lines = two ? ['DREAM', 'HEIGHTS'] : ['DREAM HEIGHTS'];
+    var target = vw * (two ? 0.88 : 0.9);
+    var sizes = lines.map(function (s) { var t = textEl(s, mt); var L = t.getComputedTextLength(); mt.removeChild(t); return 400 * target / L; });
+    var size = Math.min.apply(null, sizes);
+    var lh = size * 0.88, totalH = lh * lines.length, y0 = vh / 2 - totalH / 2;
+    lines.forEach(function (s, i) {
+      [mt, ot].forEach(function (g) {
+        var t = textEl(s, g); t.setAttribute('font-size', size.toFixed(1)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('x', vw / 2);
+        t.setAttribute('y', 0); var bb = t.getBBox(); var capTop = bb.y + bb.height * 0.12; // Tanker caps sit high in the box
+        t.setAttribute('y', (y0 + i * lh - capTop + (lh - bb.height * 0.76) / 2).toFixed(1));
+      });
+    });
+    var len = 2400; [].forEach.call(ot.children, function (t) { t.style.strokeDasharray = len; t.style.strokeDashoffset = reduce ? 0 : len; });
+    measure();
+  }
+  function measure() {
+    svg.style.transform = 'none';
+    var lastLine = mt.lastChild, s = lastLine.textContent, idx = s.lastIndexOf('I');
+    var ext = lastLine.getExtentOfChar(idx), ctm = svg.getScreenCTM();
+    var pt = svg.createSVGPoint(); pt.x = ext.x + ext.width / 2; pt.y = ext.y + ext.height * 0.55; pt = pt.matrixTransform(ctm);
+    var stroke = ext.width * ctm.a * 0.6;
+    origin = { x: pt.x, y: pt.y };
+    smax = Math.max(30, 2.4 * Math.max(innerWidth, innerHeight) / Math.max(4, stroke));
+    svg.style.transformOrigin = origin.x + 'px ' + origin.y + 'px';
+    photo.style.transformOrigin = origin.x + 'px ' + origin.y + 'px';
+    onScroll();
+  }
+  var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  function onScroll() {
+    var r = fly.getBoundingClientRect(), total = fly.offsetHeight - innerHeight;
+    var p = Math.min(1, Math.max(0, -r.top / total));
+    var z = Math.min(1, Math.max(0, (p - 0.06) / 0.66)), e = ease(z);
+    var s = Math.exp(Math.log(smax) * e);
+    svg.style.transform = 'scale(' + s.toFixed(4) + ')';
+    svg.style.opacity = z > 0.97 ? 0 : 1;
+    photo.style.transform = 'scale(' + (1.22 - 0.22 * e).toFixed(4) + ')';
+    photo.style.setProperty('--shade', Math.min(1, Math.max(0, (z - .6) / .4)).toFixed(3));
+    chrome.style.opacity = Math.max(0, 1 - z * 6).toFixed(3);
+    fin.classList.toggle('on', p > 0.76);
+  }
+  function intro() {
+    if (reduce) return;
+    [].forEach.call(ot.children, function (t, i) { t.style.transition = 'stroke-dashoffset 1.6s cubic-bezier(.65,0,.35,1) ' + (i * .15) + 's'; requestAnimationFrame(function () { t.style.strokeDashoffset = 0; }); });
+    mt.style.opacity = 0; setTimeout(function () { mt.style.transition = 'opacity 1s ease'; mt.style.opacity = 1; }, 1300);
+    setTimeout(function () { ot.style.transition = 'opacity .8s ease'; ot.style.opacity = .55; }, 2200);
+  }
+  (document.fonts && document.fonts.load ? document.fonts.load('400px Tanker') : Promise.resolve()).then(function () { layout(); intro(); });
+  addEventListener('scroll', function () { requestAnimationFrame(onScroll); }, { passive: true });
+  addEventListener('resize', function () { layoutKey = ''; layout(); });
+})();
+</script>
+</body>
+</html>

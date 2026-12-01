@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero 1 · Drawing to done</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.hero { position: relative; margin: var(--gap); height: calc(100svh - 2 * var(--gap)); min-height: 620px; border-radius: var(--r-xl); overflow: hidden; background: #0f1316; color: #fff; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; --x: 100%; }
+.layer { position: absolute; inset: 0; }
+.layer img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
+.built img { transform: scale(1.04); transition: transform 2.4s var(--ease-out); }
+.hero.ready .built img { transform: none; }
+.built::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 18% 42%, rgba(10, 12, 14, .7), rgba(10, 12, 14, 0) 75%), linear-gradient(0deg, rgba(10, 12, 14, .6), rgba(10, 12, 14, 0) 35%); }
+.drawing { clip-path: inset(0 calc(100% - var(--x)) 0 0); background-color: #10161b; background-image: linear-gradient(rgba(150, 190, 220, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(150, 190, 220, .07) 1px, transparent 1px), linear-gradient(rgba(150, 190, 220, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(150, 190, 220, .035) 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
+.drawing img { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 var(--draw, 0%), transparent calc(var(--draw, 0%) + 12%)); mask-image: linear-gradient(180deg, #000 0%, #000 var(--draw, 0%), transparent calc(var(--draw, 0%) + 12%)); opacity: .92; }
+.drawing::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 18% 42%, rgba(16, 22, 27, .92), rgba(16, 22, 27, .55) 55%, rgba(16, 22, 27, 0) 80%); }
+.titleblock { position: absolute; z-index: 2; right: 84px; top: 96px; display: grid; grid-template-columns: auto auto; border: 1px solid rgba(236, 232, 220, .4); font-size: .6875rem; letter-spacing: .06em; text-transform: uppercase; color: rgba(236, 232, 220, .8); background: rgba(16, 22, 27, .6); }
+.titleblock div { padding: 6px 10px; border-right: 1px solid rgba(236, 232, 220, .25); border-bottom: 1px solid rgba(236, 232, 220, .25); }
+.titleblock b { display: block; font-weight: 500; color: #fff; letter-spacing: .02em; text-transform: none; font-size: .8125rem; }
+.titleblock .w { grid-column: 1 / -1; }
+.north { position: absolute; z-index: 2; left: 28px; bottom: 132px; width: 46px; height: 46px; opacity: .65; }
+.copy { position: absolute; z-index: 5; left: clamp(20px, 4vw, 56px); top: clamp(110px, 16vh, 170px); max-width: min(760px, 88vw); pointer-events: none; }
+.copy > * { pointer-events: auto; }
+.copy h1 { margin: 22px 0 0; font-size: clamp(3.2rem, 1rem + 7.2vw, 8.5rem); line-height: .9; letter-spacing: -0.055em; font-weight: 600; }
+.copy h1 .l { display: block; overflow: hidden; padding-bottom: .06em; }
+.copy h1 .l span { display: inline-block; transform: translateY(105%); transition: transform 1s var(--ease-out); }
+.hero.ready h1 .l span { transform: none; }
+.hero.ready h1 .l:nth-child(2) span { transition-delay: .12s; }
+.copy h1 em { font-style: normal; color: var(--gold); }
+.copy p { margin: 22px 0 0; max-width: 44ch; color: rgba(255, 255, 255, .9); font-size: 1.0625rem; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
+.copy .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.fade { opacity: 0; transform: translateY(14px); transition: opacity .9s var(--ease-out), transform .9s var(--ease-out); }
+.hero.ready .fade { opacity: 1; transform: none; }
+.hero.ready .d1 { transition-delay: .35s; } .hero.ready .d2 { transition-delay: .5s; } .hero.ready .d3 { transition-delay: .65s; }
+.divider { position: absolute; z-index: 4; top: 0; bottom: 0; left: var(--x); width: 0; }
+.divider::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--gold); box-shadow: 0 0 24px rgba(193, 164, 91, .7); }
+.handle { position: absolute; top: 58%; left: 0; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--gold); color: var(--ink); display: grid; place-items: center; cursor: grab; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+.handle:active { cursor: grabbing; }
+.handle svg { width: 28px; height: 28px; }
+.handle::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 1.5px solid rgba(193, 164, 91, .6); animation: ring 2.2s var(--ease) infinite; }
+@keyframes ring { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+.tags { position: absolute; top: calc(58% - 74px); left: 0; display: flex; gap: 8px; transform: translateX(-50%); white-space: nowrap; }
+.tags span { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; padding: 6px 10px; border-radius: 99px; background: rgba(16, 22, 27, .7); color: rgba(236, 232, 220, .9); }
+.tags span + span { background: #fff; color: var(--ink); }
+.foot { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 0 clamp(20px, 4vw, 56px) 26px; display: flex; align-items: end; justify-content: space-between; gap: 24px; pointer-events: none; }
+.stages { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.stages li { display: grid; gap: 8px; font-size: .8125rem; font-weight: 500; color: rgba(255, 255, 255, .55); min-width: 104px; transition: color .3s; }
+.stages li::before { content: ""; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .25); transition: background-color .3s; }
+.stages li.on { color: #fff; } .stages li.on::before { background: var(--gold); }
+.pct { text-align: right; }
+.pct b { display: block; font-size: clamp(3rem, 2rem + 3vw, 5.5rem); line-height: .85; letter-spacing: -0.05em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pct span { font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); font-weight: 500; }
+.ph-tag { right: 24px; bottom: 150px; }
+@media (max-width: 760px) {
+  .stages li { min-width: 0; flex: 1; font-size: .6875rem; }
+  .stages { flex: 1; }
+  .foot { flex-direction: column; align-items: stretch; gap: 14px; }
+  .pct { text-align: left; display: flex; align-items: baseline; gap: 10px; }
+  .titleblock { display: none; }
+  .north { display: none; }
+  .copy p { font-size: 1rem; }
+  .handle { top: 74%; } .tags { top: calc(74% - 70px); }
+  .copy .acts .btn-glass { display: none; }
+  .foot { padding-bottom: 76px; }
+  .pct b { font-size: 2.6rem; }
+  .ph-tag { bottom: 190px; }
+}
+</style>
+</head>
+<body>
+<!--BAR-DARK-->
+<main>
+<section class="hero" id="hero" aria-label="From drawing to done">
+  <div class="layer built"><img src="assets/img/commercial-1920.webp" srcset="assets/img/commercial-960.webp 960w, assets/img/commercial-1920.webp 1920w" sizes="100vw" alt="Finished commercial building at dusk" width="1920" height="1490" fetchpriority="high"></div>
+  <div class="layer drawing" aria-hidden="true"><img src="assets/img/commercial-lines.webp" alt="" width="1920" height="1490">
+    <div class="titleblock"><div class="w"><b>Commercial block, elevation A</b>Drawing DH-014</div><div><b>1 : 200</b>Scale</div><div><b>Rev. C</b>Status</div></div>
+    <svg class="north" viewBox="0 0 46 46" fill="none" stroke="#ece8dc" stroke-width="1.2"><circle cx="23" cy="23" r="21"/><path d="M23 6 30 32 23 27 16 32Z" fill="#ece8dc"/><text x="23" y="44" fill="#ece8dc" stroke="none" font-size="7" text-anchor="middle" font-family="General Sans">N</text></svg>
+  </div>
+  <span class="ph-tag">Placeholder photo</span>
+  <div class="divider" aria-hidden="true"><div class="tags"><span>Drawing</span><span>Built</span></div></div>
+  <button class="handle" id="handle" type="button" role="slider" aria-label="Compare the drawing with the finished building" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="left:var(--x)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6"/><path d="m15 6 6 6-6 6"/></svg></button>
+  <div class="copy">
+    <span class="pill glass fade">Civil &amp; interior contractors · Pinjore</span>
+    <h1><span class="l"><span>From drawing</span></span><span class="l"><span>to <em>done.</em></span></span></h1>
+    <p class="fade d1">We take factories, homes and interiors from the first line on paper to the last light fitting, across Haryana, Punjab, Himachal and Chandigarh.</p>
+    <div class="acts fade d2"><a class="btn btn-gold" href="#">Start a project <i><!--UP--></i></a><a class="btn btn-glass" href="#">See our work</a></div>
+  </div>
+  <div class="foot fade d3">
+    <ol class="stages" id="stages"><li>Drawing</li><li>Foundation</li><li>Structure</li><li>Finishing</li></ol>
+    <div class="pct"><b id="pct">0%</b><span>Built · drag to compare</span></div>
+  </div>
+</section>
+<!--AFTER-->
+</main>
+<!--SWITCH-->
+<script>
+(function () {
+  var hero = document.getElementById('hero'), handle = document.getElementById('handle'), pctEl = document.getElementById('pct'), stages = [].slice.call(document.querySelectorAll('#stages li'));
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var x = 100; // percent of width showing the drawing
+  function set(v) {
+    x = Math.max(0, Math.min(100, v));
+    hero.style.setProperty('--x', x + '%');
+    var built = Math.round(100 - x);
+    pctEl.textContent = built + '%';
+    handle.setAttribute('aria-valuenow', built);
+    stages.forEach(function (s, i) { s.classList.toggle('on', built >= [0, 20, 45, 75][i]); });
+  }
+  function tween(from, to, ms, done) {
+    var t0 = performance.now();
+    (function step(t) { var p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 4); set(from + (to - from) * e); if (p < 1 && !dragging) requestAnimationFrame(step); else if (done) done(); })(t0);
+  }
+  var drawImg = hero.querySelector('.drawing img');
+  function drawIn(ms, done) {
+    var t0 = performance.now();
+    (function step(t) { var p = Math.min(1, (t - t0) / ms); drawImg.parentNode.style.setProperty('--draw', (p * 110) + '%'); if (p < 1) requestAnimationFrame(step); else if (done) done(); })(t0);
+  }
+  var dragging = false;
+  function fromEvent(e) { var r = hero.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); }
+  hero.addEventListener('pointerdown', function (e) { if (e.target.closest('a, .bar')) return; dragging = true; hero.setPointerCapture(e.pointerId); fromEvent(e); });
+  hero.addEventListener('pointermove', function (e) { if (dragging) fromEvent(e); });
+  hero.addEventListener('pointerup', function () { dragging = false; });
+  hero.addEventListener('pointercancel', function () { dragging = false; });
+  handle.addEventListener('keydown', function (e) {
+    var k = { ArrowLeft: -5, ArrowRight: 5, Home: -100, End: 100 }[e.key];
+    if (k !== undefined) { e.preventDefault(); set(x - k); }
+  });
+  function start() {
+    hero.classList.add('ready');
+    if (reduce) { drawImg.parentNode.style.setProperty('--draw', '110%'); set(38); return; }
+    set(100);
+    drawIn(1500, function () { tween(100, 38, 2200); });
+  }
+  var img = hero.querySelector('.built img');
+  if (img.complete) setTimeout(start, 150); else img.addEventListener('load', function () { setTimeout(start, 150); });
+})();
+</script>
+</body>
+</html>

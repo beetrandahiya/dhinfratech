@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero 3 · It builds itself</title>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.hero { position: relative; margin: calc(64px + 2 * var(--gap)) var(--gap) var(--gap); height: calc(100svh - 64px - 3 * var(--gap)); min-height: 600px; border-radius: var(--r-xl); overflow: hidden; background: radial-gradient(120% 90% at 70% 40%, #ffffff 0%, #f3f2ee 55%, #ebe9e3 100%); isolation: isolate; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.copy { position: absolute; z-index: 2; left: clamp(20px, 4vw, 56px); top: clamp(28px, 6vh, 64px); bottom: clamp(24px, 5vh, 48px); width: min(560px, 46%); display: flex; flex-direction: column; justify-content: space-between; gap: 28px; pointer-events: none; }
+.copy > * { pointer-events: auto; }
+.copy h1 { margin: 22px 0 0; font-size: clamp(3.4rem, 1rem + 6.8vw, 8.2rem); line-height: .88; letter-spacing: -0.058em; font-weight: 600; }
+.copy h1 em { font-style: normal; color: var(--gold); }
+.copy p { margin: 22px 0 0; color: var(--muted); max-width: 40ch; }
+.copy .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.lift { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.panel { background: var(--ink); color: #fff; border-radius: 20px; padding: 14px 18px 12px; display: grid; gap: 2px; min-width: 150px; }
+.panel span { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-dark); font-weight: 500; }
+.panel b { font-family: var(--condensed); font-weight: 400; font-size: 3.4rem; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px; letter-spacing: .02em; }
+.panel b small { font-size: .45em; color: #fff; }
+.arrow { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 13px solid var(--gold); animation: blink 1s steps(2) infinite; }
+.done .arrow { animation: none; border-bottom-color: #34b472; }
+@keyframes blink { 50% { opacity: .2; } }
+.panel.light { background: #fff; color: var(--ink); }
+.panel.light b { color: var(--ink); }
+.panel.light b small { color: var(--muted); }
+.panel.light span { color: var(--muted); }
+.pins { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 0; opacity: 0; transition: opacity .6s var(--ease-out); white-space: nowrap; }
+.pin.on { opacity: 1; }
+.pin i { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(193, 164, 91, .25); flex: none; }
+.pin hr { width: 44px; border: 0; border-top: 1.5px solid var(--ink); margin: 0; flex: none; }
+.pin span { background: #fff; border-radius: 99px; padding: 8px 14px; font-size: .875rem; font-weight: 500; box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
+.pin span b { font-weight: 600; }
+.replay { position: absolute; z-index: 4; right: 76px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 99px; border: 1.5px solid var(--line); background: rgba(255, 255, 255, .8); font-weight: 500; font-size: .9375rem; cursor: pointer; }
+.replay:hover { border-color: var(--ink); }
+.replay svg { width: 16px; height: 16px; }
+@media (max-width: 900px) {
+  .copy { width: auto; right: 20px; bottom: auto; justify-content: flex-start; }
+  .copy p { display: none; }
+  .copy .acts { margin-top: 18px; }
+  .lift { margin-top: 16px; }
+  .copy .acts .btn-ghost { display: none; }
+  .pins { display: none; }
+  .replay { right: 12px; bottom: 76px; }
+  .panel { min-width: 0; padding: 10px 14px; } .panel b { font-size: 2.4rem; }
+  .pin hr { width: 20px; } .pin span { font-size: .75rem; padding: 6px 10px; }
+}
+</style>
+</head>
+<body>
+<!--BAR-->
+<main>
+<section class="hero" id="hero" aria-label="Floor by floor">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div class="copy">
+    <div>
+      <span class="pill">Civil &amp; interior contractors · Pinjore</span>
+      <h1>Floor by <em>floor.</em></h1>
+      <p>Factories, homes and commercial interiors across Haryana, Punjab, Himachal Pradesh and Chandigarh. Our own engineers run every site, from the plinth to the parapet.</p>
+      <div class="acts"><a class="btn btn-ink" href="#">Start a project <i><!--UP--></i></a><a class="btn btn-ghost" href="#">See our work</a></div>
+    </div>
+    <div class="lift" id="lift"><div class="panel"><span>Floor</span><b><i class="arrow"></i><span id="fl" style="font:inherit;color:inherit;letter-spacing:inherit;text-transform:none">00</span></b></div><div class="panel light"><span>Height</span><b><span id="ht" style="font:inherit;color:inherit;letter-spacing:inherit;text-transform:none">0.0</span><small>m</small></b></div></div>
+  </div>
+  <div class="pins" id="pins">
+    <div class="pin" data-at="top"><i></i><hr><span><b>1,00,000+ sq ft</b> · our largest build</span></div>
+    <div class="pin" data-at="mid"><i></i><hr><span><b>2 sites</b> live right now</span></div>
+    <div class="pin" data-at="low"><i></i><hr><span><b>4 states</b> · 6 towns</span></div>
+  </div>
+  <button class="replay" id="replay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Build it again</button>
+</section>
+<!--AFTER-->
+</main>
+<!--SWITCH-->
+<script>
+(function () {
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), hero = document.getElementById('hero');
+  var flEl = document.getElementById('fl'), htEl = document.getElementById('ht'), lift = document.getElementById('lift');
+  var pins = [].slice.call(document.querySelectorAll('.pin'));
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var N = 11, W = 12, D = 8, FH = 1.5, ST = 0.26, COL = 0.45, PL = 0.4, CX = [-6, -2, 2, 6], CZ = [-4, 0, 4];
+  var HEIGHT = PL + N * FH;
+  var yaw = 40, pitch = 30, tyaw = 40, tpitch = 30, k = 20, ox = 0, oy = 0, dpr = 1, T0 = 0;
+  var deg = Math.PI / 180;
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    var r = hero.getBoundingClientRect();
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    var narrow = r.width < 900;
+    k = Math.min(r.height * (narrow ? .03 : .034), r.width * (narrow ? .036 : .024));
+    ox = r.width * (narrow ? .42 : .6); oy = r.height * (narrow ? .97 : .88);
+  }
+  function P(x, y, z) {
+    var c = Math.cos(yaw * deg), s = Math.sin(yaw * deg), cp = Math.cos(pitch * deg), sp = Math.sin(pitch * deg);
+    var xr = x * c - z * s, zr = x * s + z * c;
+    return [ox + xr * k, oy - y * cp * k + zr * sp * k, zr * cp + y * sp];
+  }
+  function poly(pts, fill, stroke, lw) {
+    ctx.beginPath(); pts.forEach(function (p, i) { i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  // box with shaded visible faces
+  function box(x0, y0, z0, x1, y1, z1, tone, alpha) {
+    if (y1 - y0 <= 0.001) return;
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    var c = Math.cos(yaw * deg), s = Math.sin(yaw * deg);
+    var faces = [
+      { n: [0, 1], pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]] }, // +z
+      { n: [0, -1], pts: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]] }, // -z
+      { n: [1, 0], pts: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]] }, // +x
+      { n: [-1, 0], pts: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]] }, // -x
+    ];
+    faces.forEach(function (f) {
+      var nz = f.n[0] * s + f.n[1] * c; if (nz <= 0) return;
+      var light = f.n[0] !== 0 ? tone[1] : tone[2];
+      poly(f.pts.map(function (p) { return P(p[0], p[1], p[2]); }), light, 'rgba(22,21,21,.55)', .8);
+    });
+    poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(function (p) { return P(p[0], p[1], p[2]); }), tone[0], 'rgba(22,21,21,.55)', .8);
+    ctx.globalAlpha = 1;
+  }
+  var SLAB = ['#ffffff', '#e9e6dd', '#d6d1c4'], COLT = ['#f4f2ec', '#dcd7cb', '#c9c3b5'], PLT = ['#dedad0', '#c9c4b7', '#b7b1a2'];
+  function line(a, b, col, lw, dash) { ctx.beginPath(); ctx.setLineDash(dash || []); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]); }
+  var clamp = function (v) { return Math.max(0, Math.min(1, v)); };
+  var outBack = function (t) { var c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  var outCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
+  function ground() {
+    for (var i = -16; i <= 16; i += 2) {
+      line(P(i, 0, -14), P(i, 0, 14), 'rgba(22,21,21,.06)', 1);
+      line(P(-16, 0, i * .875), P(16, 0, i * .875), 'rgba(22,21,21,.06)', 1);
+    }
+    line(P(-9, 0, -6.5), P(9, 0, -6.5), 'rgba(140,115,51,.5)', 1, [6, 5]); line(P(9, 0, -6.5), P(9, 0, 6.5), 'rgba(140,115,51,.5)', 1, [6, 5]);
+    line(P(9, 0, 6.5), P(-9, 0, 6.5), 'rgba(140,115,51,.5)', 1, [6, 5]); line(P(-9, 0, 6.5), P(-9, 0, -6.5), 'rgba(140,115,51,.5)', 1, [6, 5]);
+  }
+  function crane(t, part) {
+    var mx = 11, mz = -7, top = HEIGHT + 5;
+    if (part === 'mast') {
+      var a = P(mx - .5, 0, mz), b = P(mx + .5, 0, mz), a2 = P(mx - .5, top, mz), b2 = P(mx + .5, top, mz);
+      line(a, a2, '#161515', 1.3); line(b, b2, '#161515', 1.3);
+      for (var y = 0; y < top; y += 1.2) line(P(mx - .5, y, mz), P(mx + .5, y + 1.2, mz), 'rgba(22,21,21,.7)', .8);
+      return;
+    }
+    var ang = (Math.sin(t * .00025) * 50 - 140) * deg, L = 16, C = 4.5;
+    var jx = Math.cos(ang), jz = Math.sin(ang);
+    var tip = P(mx + jx * L, top, mz + jz * L), back = P(mx - jx * C, top, mz - jz * C), cab = P(mx, top, mz), peak = P(mx, top + 2.4, mz);
+    line(back, tip, '#161515', 2); line(peak, tip, 'rgba(22,21,21,.6)', 1); line(peak, back, 'rgba(22,21,21,.6)', 1); line(cab, peak, '#161515', 1.5);
+    var cw = P(mx - jx * C, top - .6, mz - jz * C); ctx.fillStyle = '#161515'; ctx.fillRect(cw[0] - 5, cw[1] - 4, 10, 8);
+    var tr = .55 + .3 * Math.sin(t * .0004), tx = mx + jx * L * tr, tz = mz + jz * L * tr, hookY = top - 3 - 2 * (1 + Math.sin(t * .0006));
+    line(P(tx, top, tz), P(tx, hookY, tz), 'rgba(22,21,21,.8)', 1);
+    var hk = P(tx, hookY, tz); ctx.fillStyle = '#c1a45b'; ctx.fillRect(hk[0] - 6, hk[1], 12, 7);
+  }
+  var floorsDone = 0;
+  function frame(now) {
+    if (!T0) T0 = now;
+    var t = reduce ? 1e6 : (now - T0) / 1000;
+    yaw += (tyaw - yaw) * .06; pitch += (tpitch - pitch) * .06;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ground();
+    shadow();
+    crane(now, 'mast');
+    // plinth
+    var pp = clamp((t - .2) / .5);
+    if (pp > 0) box(-7, 0, -5, 7, PL * outCubic(pp), 5, PLT, pp);
+    var height = 0, done = 0;
+    for (var i = 0; i < N; i++) {
+      var y0 = PL + i * FH, st = .8 + i * .38;
+      var cp = clamp((t - st) / .3), sp = clamp((t - st - .2) / .38);
+      if (cp <= 0) break;
+      var ch = (FH - ST) * outCubic(cp);
+      var cols = [];
+      CX.forEach(function (x) { CZ.forEach(function (z) { cols.push([x, z]); }); });
+      var c = Math.cos(yaw * deg), s = Math.sin(yaw * deg);
+      cols.sort(function (a, b) { return (a[0] * s + a[1] * c) - (b[0] * s + b[1] * c); });
+      cols.forEach(function (q) { box(q[0] - COL / 2, y0, q[1] - COL / 2, q[0] + COL / 2, y0 + ch, q[1] + COL / 2, COLT); });
+      // glass after structure is complete
+      var gp = clamp((t - (.8 + N * .38 + .5) - i * .1) / .5);
+      if (gp > 0) glass(y0, y0 + FH - ST, gp);
+      if (sp > 0) {
+        var drop = (1 - outBack(sp)) * 2.6;
+        var sy = y0 + FH - ST + drop;
+        box(-W / 2 - .3, sy, -D / 2 - .3, W / 2 + .3, sy + ST, D / 2 + .3, SLAB, Math.min(1, sp * 2.2));
+        if (sp >= 1) { done = i + 1; }
+      }
+      height = y0 + ch + (sp > 0 ? ST * Math.min(1, sp * 2) : 0);
+    }
+    // parapet / roof plant
+    var rp = clamp((t - (.8 + N * .38 + .4)) / .5);
+    if (rp > 0) { var ry = PL + N * FH; box(-2.5, ry, -1.8, 2.5, ry + 1.1 * outCubic(rp), 1.8, COLT, rp); }
+    crane(now, 'jib');
+    // height dimension line
+    var hx = -W / 2 - 2.2, hz = D / 2 + .3;
+    var a = P(hx, 0, hz), b = P(hx, Math.max(height, 0), hz);
+    line(a, b, '#8c7333', 1.4); line([a[0] - 6, a[1]], [a[0] + 6, a[1]], '#8c7333', 1.4); line([b[0] - 6, b[1]], [b[0] + 6, b[1]], '#8c7333', 1.4);
+    var meters = (height * 3.2).toFixed(1);
+    if (height > .2) { ctx.save(); ctx.translate(b[0] - 12, (a[1] + b[1]) / 2); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#8c7333'; ctx.font = '500 12px "General Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(meters + ' m', 0, 0); ctx.restore(); }
+    if (done !== floorsDone) { floorsDone = done; flEl.textContent = String(done).padStart(2, '0'); }
+    htEl.textContent = meters;
+    var complete = t > .8 + N * .38 + .5 + N * .1 + .6;
+    lift.classList.toggle('done', complete);
+    // pins follow the building
+    var spots = { top: P(W / 2 + .3, HEIGHT, -D / 2 - .3), mid: P(W / 2 + .3, PL + FH * 6, D / 2 + .3), low: P(-W / 2, PL + FH * 2, D / 2 + .3) };
+    pins.forEach(function (pn, j) {
+      var sp2 = spots[pn.dataset.at], flip = pn.dataset.at === 'low'; pn.style.flexDirection = flip ? 'row-reverse' : 'row'; pn.style.transform = 'translate(' + (flip ? sp2[0] - pn.offsetWidth + 5 : sp2[0] - 5) + 'px,' + (sp2[1] - 5) + 'px)';
+      pn.classList.toggle('on', complete && t > (.8 + N * .38 + 1.7 + j * .25) || reduce);
+    });
+    requestAnimationFrame(frame);
+  }
+  function glass(ya, yb, a) {
+    var c = Math.cos(yaw * deg), s = Math.sin(yaw * deg);
+    var sides = [
+      { n: [0, 1], A: [-W / 2, D / 2], B: [W / 2, D / 2] }, { n: [0, -1], A: [W / 2, -D / 2], B: [-W / 2, -D / 2] },
+      { n: [1, 0], A: [W / 2, D / 2], B: [W / 2, -D / 2] }, { n: [-1, 0], A: [-W / 2, -D / 2], B: [-W / 2, D / 2] },
+    ];
+    sides.forEach(function (sd) {
+      if (sd.n[0] * s + sd.n[1] * c <= 0) return;
+      ctx.globalAlpha = a;
+      poly([P(sd.A[0], ya, sd.A[1]), P(sd.B[0], ya, sd.B[1]), P(sd.B[0], yb, sd.B[1]), P(sd.A[0], yb, sd.A[1])], sd.n[0] ? 'rgba(193,164,91,.30)' : 'rgba(193,164,91,.20)', null);
+      var len = Math.hypot(sd.B[0] - sd.A[0], sd.B[1] - sd.A[1]), m = Math.round(len / 1.33);
+      for (var j = 1; j < m; j++) { var f = j / m, x = sd.A[0] + (sd.B[0] - sd.A[0]) * f, z = sd.A[1] + (sd.B[1] - sd.A[1]) * f; line(P(x, ya, z), P(x, yb, z), 'rgba(140,115,51,.55)', .8); }
+      ctx.globalAlpha = 1;
+    });
+  }
+  function shadow() {
+    var sh = [P(-7, 0, -5), P(7, 0, -5), P(16, 0, 9), P(2, 0, 9)];
+    var g = ctx.createLinearGradient(sh[0][0], sh[0][1], sh[2][0], sh[2][1]); g.addColorStop(0, 'rgba(22,21,21,.16)'); g.addColorStop(1, 'rgba(22,21,21,0)');
+    poly(sh, g, null);
+  }
+  hero.addEventListener('pointermove', function (e) { var r = hero.getBoundingClientRect(); tyaw = 40 + ((e.clientX - r.left) / r.width - .5) * 26; tpitch = 30 + ((e.clientY - r.top) / r.height - .5) * 8; });
+  hero.addEventListener('pointerleave', function () { tyaw = 40; tpitch = 30; });
+  document.getElementById('replay').addEventListener('click', function () { T0 = 0; floorsDone = -1; });
+  addEventListener('resize', size);
+  size();
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>

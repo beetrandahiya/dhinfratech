@@ -1,0 +1,83 @@
+<title>Dream Heights Hero Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+.wrap { max-width: 1480px; margin: 0 auto; padding: var(--gap) max(var(--gap), env(safe-area-inset-right, 0px)) 40px max(var(--gap), env(safe-area-inset-left, 0px)); display: grid; gap: var(--gap); }
+.card { background: #fff; border-radius: var(--r-xl); padding: clamp(22px, 3.6vw, 52px); min-width: 0; }
+.intro { background: var(--ink); color: #fff; display: grid; gap: 32px; }
+@media (min-width: 1000px) { .intro { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; } }
+.intro h1 { margin: 24px 0 0; font-size: clamp(3rem, 1.2rem + 6vw, 7.4rem); line-height: .9; letter-spacing: -0.055em; font-weight: 600; }
+.intro h1 span { color: #6d6b65; }
+.intro p { margin: 0; color: var(--muted-dark); max-width: 52ch; }
+.intro .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.intro .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.intro .facts span { padding: 8px 14px; border-radius: 99px; background: var(--ink-2); font-size: .875rem; color: #e6e4de; }
+.opt { display: grid; gap: clamp(20px, 3vw, 44px); }
+@media (min-width: 1000px) { .opt { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } .opt:nth-of-type(odd) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } .opt:nth-of-type(odd) .shot { order: 2; } }
+.shot { position: relative; display: block; border-radius: var(--r-lg); overflow: hidden; background: var(--soft); aspect-ratio: 16 / 10; align-self: start; }
+.shot img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.shot:hover img { transform: scale(1.03); }
+.shot .play { position: absolute; left: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 12px; height: 50px; padding: 0 6px 0 20px; border-radius: 99px; background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+.shot .play i { width: 38px; height: 38px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; font-style: normal; }
+.shot .alt { position: absolute; right: 14px; top: 14px; width: 34%; border-radius: 14px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); aspect-ratio: 16 / 10; }
+.txt { display: flex; flex-direction: column; gap: 22px; }
+.num { display: flex; align-items: center; gap: 14px; }
+.num b { font-family: var(--condensed); font-weight: 400; font-size: 3.4rem; line-height: .9; color: var(--gold); }
+.txt h2 { margin: 0; font-size: clamp(2rem, 1.2rem + 2.4vw, 3.4rem); line-height: .98; letter-spacing: -0.045em; font-weight: 600; }
+.wow { font-size: 1.25rem; line-height: 1.4; letter-spacing: -0.015em; font-weight: 500; margin: 0; }
+.txt ul { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; color: var(--muted); }
+.meta { display: grid; gap: 10px; }
+.meta div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .9375rem; }
+.meta dt { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding-top: 3px; }
+.meta dd { margin: 0; }
+.refs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.refs figure { margin: 0; display: grid; gap: 6px; }
+.refs img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; border-radius: 12px; background: var(--soft); }
+.refs figcaption { font-size: .75rem; color: var(--muted); line-height: 1.3; }
+.label { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.pick { background: var(--gold); display: grid; gap: 28px; }
+@media (min-width: 1000px) { .pick { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.pick h2 { margin: 18px 0 0; font-size: clamp(2.2rem, 1.2rem + 3vw, 4.2rem); line-height: .95; letter-spacing: -0.05em; font-weight: 600; }
+.pick p, .pick li { color: rgba(22, 21, 21, .82); }
+.pick ul { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.pick .pill { background: rgba(22, 21, 21, .1); }
+.pick .pill::before { background: var(--ink); }
+.next { display: grid; gap: 24px; }
+@media (min-width: 1000px) { .next { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.next div { background: var(--soft); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 8px; align-content: start; }
+.next h3 { margin: 0; font-size: 1.375rem; letter-spacing: -0.03em; font-weight: 600; }
+.next p { margin: 0; color: var(--muted); font-size: .9375rem; }
+.sec-title { margin: 0 0 22px; font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.75rem); letter-spacing: -0.045em; font-weight: 600; line-height: 1; }
+</style>
+
+<div class="wrap">
+<header class="card intro">
+  <div><span class="pill glass">dhinfratech.in · hero options</span>
+  <h1>Five heroes. <span>Pick your wow.</span></h1></div>
+  <div><p>I went through about 90 Dribbble designs across 10 searches (construction, architecture, real estate, 3D buildings and award-style sites) and pulled out the five big moves behind the heroes that make you stop scrolling. Each option below is a working page, not a picture: it moves, scrolls, reacts to the mouse and works on phones.</p>
+  <div class="facts"><span>Placeholder photos are marked</span><span>Real project names and numbers</span><span>Flip between options with the bar on the right</span></div>
+  <div class="acts"><a class="btn btn-gold" href="h1.html">Start with option 1 <i><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></i></a></div></div>
+</header>
+
+<!--OPTIONS-->
+
+<section class="card pick" aria-label="Recommendation">
+  <div><span class="pill">My pick</span><h2>Option 1, Drawing to done.</h2></div>
+  <div style="display:grid;gap:16px"><ul>
+    <li>It could only belong to a construction company. Nobody else has drawings that turn into buildings.</li>
+    <li>You get it in two seconds without reading a word, and the drag invites people to play with it.</li>
+    <li>It works with your real photos: the drawing is generated from the photo automatically, so every new project can be the hero.</li>
+    <li>None of the 40-odd contractor sites I studied does anything like it.</li>
+  </ul>
+  <p><strong>Runner-up:</strong> option 5 if you want the luxury-builder look clients already know. Options combine too: for example option 1 as the hero and option 3's tower further down as the "How we work" section.</p></div>
+</section>
+
+<section class="card" aria-label="What happens next">
+  <h2 class="sec-title">What happens after you pick</h2>
+  <div class="next">
+    <div><span class="label">1</span><h3>Tell me a number</h3><p>Or a mix, such as "1, with the tower from 3". You can also ask for changes to any of them.</p></div>
+    <div><span class="label">2</span><h3>The whole site follows</h3><p>The hero goes on the live home page, and the project cards, numbers, services and contact blocks get restyled with the same character.</p></div>
+    <div><span class="label">3</span><h3>Your photos go in</h3><p>When the real photos arrive, they go in through the admin tool and the placeholders disappear.</p></div>
+  </div>
+</section>
+</div>
