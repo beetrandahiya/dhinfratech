@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Site admin · Dream Heights</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preload" href="/fonts/general-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/general-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/admin/admin.css">
+<script src="/admin/admin.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-bar">
+    <a class="brand" href="#/projects" aria-label="Dream Heights admin, projects">
+      <img src="/images/brand/mark-gold.png" alt="" width="26" height="29">
+      <span class="brand-name">Dream Heights <span>Admin</span></span>
+    </a>
+    <nav class="nav" aria-label="Admin sections">
+      <a href="#/projects" data-nav="projects">Projects</a>
+      <a href="#/settings" data-nav="settings">Site settings</a>
+      <a href="#/publish" data-nav="publish">Publish <span class="nav-count" data-publish-count hidden></span></a>
+    </nav>
+    <span class="tag local-tag" title="This page runs on this computer only. It is never part of the public website.">On this laptop only</span>
+    <a class="btn btn--ghost btn--sm preview-btn" href="/" target="_blank" rel="noopener">Preview site</a>
+  </div>
+</header>
+<main id="main" class="frame">
+  <div id="alerts" aria-live="polite"></div>
+  <div id="view"><section class="card loading"><span class="spinner" aria-hidden="true"></span> Loading the admin…</section></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<noscript><p class="card" style="margin:12px">The admin needs JavaScript. Open it in Google Chrome or Microsoft Edge.</p></noscript>
+</body>
+</html>
