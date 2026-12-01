@@ -757,18 +757,25 @@ function openBrowser(url) {
   else tryRun('xdg-open', [url]);
 }
 
+// Try one port; if it is busy, try the next. Each attempt has its own one-shot handlers, removed when the other fires.
 function listen(port, triesLeft) {
   PORT = port;
-  server.once('error', (e) => {
+  const onError = (e) => {
+    server.off('listening', onListening);
     if (e.code === 'EADDRINUSE' && triesLeft > 0) return listen(port + 1, triesLeft - 1);
     console.error(e.code === 'EADDRINUSE' ? `Ports ${FIRST_PORT}-${port} are all busy. Close the other program or start with --port=5000.` : `Could not start the admin: ${e.message}`);
     process.exit(1);
-  });
-  server.listen(port, '127.0.0.1', () => {
+  };
+  const onListening = () => {
+    server.off('error', onError);
+    server.on('error', (e) => console.error('[admin] server error:', e.message));
     const url = `http://127.0.0.1:${port}/admin/`;
     console.log(`\n  Dream Heights admin is running${DRY_RUN ? ' (practice mode: Publish will not send anything)' : ''}.\n\n  Open:  ${url}\n\n  Only this computer can open it. Use Chrome or Edge. Press Ctrl+C here to stop.\n`);
     if (!NO_OPEN) openBrowser(url);
-  });
+  };
+  server.once('error', onError);
+  server.once('listening', onListening);
+  server.listen(port, '127.0.0.1');
 }
 for (const f of [FILES.projects, FILES.site, FILES.build]) if (!exists(f)) { console.error(`Missing ${rel(f)}. Run this from the dhinfratech website folder.`); process.exit(1); }
 listen(FIRST_PORT, 20);

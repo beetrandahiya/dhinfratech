@@ -421,7 +421,7 @@ ${problemsCard()}
     }
     const others = S.projects.filter((x) => x.featured && x.slug !== p.slug).sort((a, b) => a.featured - b.featured);
     const fixedSlug = S.fixed.slugs.includes(p.slug);
-    const fixedPhotos = S.fixed.photos.filter(([s]) => s === p.slug).map(([, i]) => i + 1);
+    const fixedPhotos = S.fixed.photos.filter(([s]) => s === p.slug).map(([, i]) => i + 1).sort((x, y) => x - y);
     const logoOptions = (sel) => `<option value="">No logo</option>${S.logos.map((l) => `<option value="${esc(l)}"${l === sel ? ' selected' : ''}>${esc(l.split('/').pop())}</option>`).join('')}`;
     const t = p.testimonial || {};
     view(`<section class="card page-head"><div><ol class="crumbs"><li><a href="#/projects">Projects</a></li><li aria-current="page">${isNew ? 'New project' : esc(p.title)}</li></ol>

@@ -69,7 +69,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .nav a:hover { background: var(--soft); }
 .nav a[aria-current="page"] { background: var(--ink); color: #fff; }
 .nav-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--gold); color: var(--ink); font-size: .75rem; font-weight: 600; display: inline-grid; place-items: center; }
-@media (max-width: 960px) { .local-tag { display: none; } }
+@media (max-width: 960px) { .header-bar .local-tag { display: none; } }
 @media (max-width: 760px) {
   .header-bar { height: auto; flex-wrap: wrap; padding: 10px 10px 10px 16px; row-gap: 8px; }
   .nav { order: 3; width: 100%; overflow-x: auto; }
@@ -178,7 +178,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 
 /* ---------- projects list ---------- */
 .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.prow { display: grid; grid-template-columns: 112px minmax(0, 2fr) minmax(0, 1.2fr) auto auto; gap: 20px; align-items: center; padding: 10px 12px 10px 10px; border-radius: var(--r-md); text-decoration: none; transition: background-color var(--t-fast); }
+.prow { display: grid; grid-template-columns: 112px minmax(0, 2fr) minmax(0, 1.2fr) 210px 104px; gap: 20px; align-items: center; padding: 10px 12px 10px 10px; border-radius: var(--r-md); text-decoration: none; transition: background-color var(--t-fast); }
 .prow:hover { background: var(--soft); }
 .prow:hover .btn--ink { background: #000; }
 .thumb { width: 112px; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--soft-2); display: grid; place-items: center; }
@@ -193,6 +193,11 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
   .thumb { width: 92px; }
   .prow .where { display: none; }
   .prow .status { display: none; }
+}
+@media (max-width: 600px) {
+  .prow { grid-template-columns: 92px minmax(0, 1fr); }
+  .prow > .btn { display: none; }
+  .header-bar .preview-btn { min-height: 40px; }
 }
 
 /* ---------- forms ---------- */
@@ -268,7 +273,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .queue li.done .bar span { background: var(--ok); }
 .queue-summary { margin-top: 10px; font-weight: 500; }
 
-.photo-grid { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.photo-grid { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); }
 .ptile { background: var(--soft); border-radius: var(--r-md); overflow: hidden; display: grid; align-content: start; transition: box-shadow var(--t-fast), opacity var(--t-fast), transform var(--t-fast); }
 .ptile.dragging { opacity: .35; }
 .ptile.drop-before { box-shadow: -4px 0 0 0 var(--gold); }
