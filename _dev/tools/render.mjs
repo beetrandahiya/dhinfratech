@@ -121,8 +121,8 @@ ${ongoing.length ? `<a class="tag tag--live header-status" href="${link('project
 </div>`;
 }
 
-const ctaCard = (title = 'Have a site in mind?', text = 'Send us the location and a rough size. We will visit, talk it through and send you a written estimate.') => `<section class="card card--gold cta-card reveal" aria-label="Start a project"><div><span class="label">Start a project</span><h2 style="margin-top:18px">${esc(title)}</h2><p>${esc(text)}</p></div>
-<div class="btn-row"><a class="btn btn--ink" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--white" href="${tel}">${esc(site.phoneDisplay)} ${ring('phone')}</a></div></section>`;
+const ctaCard = (title = 'Have a site in mind?', text = 'Send us the location and a rough size. We will visit, talk it through and send you a written estimate.') => `<section class="card card--gold cta-card reveal" aria-label="Start a project"><div><span class="label">Start a project</span><h2 style="margin-top:18px">${title === 'Have a site in mind?' ? `Have a ${pillOf(featuredCovers().slice().reverse(), .1)} site in mind?` : esc(title)}</h2><p>${esc(text)}</p></div>
+<div class="cta-side">${badge(link('contact/') + '#enquiry', 'Start a project', 'TALK TO AN ENGINEER · FREE SITE VISIT · ')}<div class="btn-row"><a class="btn btn--ink" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--white" href="${tel}">${esc(site.phoneDisplay)} ${ring('phone')}</a></div></div></section>`;
 
 function footer() {
   const cats = Object.entries(CATS).map(([k, c]) => `<li><a href="${link('projects/')}?category=${k}">${esc(c.name)}</a></li>`).join('');
@@ -241,88 +241,99 @@ const placesHtml = () => {
 };
 
 const SERVICES = [
-  { id: 'industrial', cat: 'industrial', title: 'Industrial buildings', text: 'Factory and plant buildings for manufacturers in the Pinjore, Baddi and Dera Bassi industrial belts, with the offices and utilities that go with them.', items: ['Factory buildings', 'Warehouses', 'Office blocks inside plants', 'Pump stations', 'Water treatment plants', 'Water storage tanks'], photo: ['vasudev-print-pack', 0] },
-  { id: 'residential', cat: 'residential', title: 'Residential construction', text: 'Housing for developers and private owners, from apartment blocks to villas.', items: ['Apartment blocks', 'Villas and row houses', 'Independent houses', 'Hotels'], photo: ['royal-green-homes', 0] },
-  { id: 'interiors', cat: 'interiors', title: 'Commercial buildings and interiors', text: 'Shops, offices, cafés and receptions, designed and fitted out by the same team that builds the shell.', items: ['Commercial and office buildings', 'Café and restaurant fit-outs', 'Interior design', 'Exterior design', 'Painting', 'Electrical works'], photo: ['cafe-well-being-back-to-source', 10] },
-  { id: 'infrastructure', cat: 'infrastructure', title: 'Water and infrastructure', text: 'The services and site works that keep a building or campus running.', items: ['Rainwater harvesting', 'Water supply', 'Sewerage', 'Storm water drainage', 'Street lighting', 'Fire fighting', 'Earthwork and grading', 'Roads and paving'], photo: ['vasudev-print-pack', 3] },
-  { id: 'renovation', cat: null, title: 'Renovation and maintenance', text: 'Repairs and upgrades to existing buildings, roads and services, and upkeep after handover.', items: ['Building renovation', 'Industrial building upgrades', 'Road and drainage repairs', 'Waterproofing', 'Post-construction repairs', 'Maintenance contracts'], photo: ['axenic-print-pack', 2] },
-  { id: 'design', cat: null, title: 'Design and approvals', text: 'Drawings, 3D views and building plan approvals, plus the finishing work around the building.', items: ['Architectural design', '3D modelling', 'Building plan approvals', 'Landscaping', 'Plantation', 'Fencing'], photo: ['sun-industries', 0] },
+  { id: 'industrial', cat: 'industrial', title: 'Industrial buildings', text: 'Factory and plant buildings for manufacturers in the Pinjore, Baddi and Dera Bassi industrial belts, with the offices and utilities that go with them.', items: ['Factory buildings', 'Warehouses', 'Office blocks inside plants', 'Pump stations', 'Water treatment plants', 'Water storage tanks'] },
+  { id: 'residential', cat: 'residential', title: 'Residential construction', text: 'Housing for developers and private owners, from apartment blocks to villas.', items: ['Apartment blocks', 'Villas and row houses', 'Independent houses', 'Hotels'] },
+  { id: 'interiors', cat: 'interiors', title: 'Commercial buildings and interiors', text: 'Shops, offices, cafés and receptions, designed and fitted out by the same team that builds the shell.', items: ['Commercial and office buildings', 'Café and restaurant fit-outs', 'Interior design', 'Exterior design', 'Painting', 'Electrical works'] },
+  { id: 'infrastructure', cat: 'infrastructure', title: 'Water and infrastructure', text: 'The services and site works that keep a building or campus running.', items: ['Rainwater harvesting', 'Water supply', 'Sewerage', 'Storm water drainage', 'Street lighting', 'Fire fighting', 'Earthwork and grading', 'Roads and paving'] },
+  { id: 'renovation', cat: null, title: 'Renovation and maintenance', text: 'Repairs and upgrades to existing buildings, roads and services, and upkeep after handover.', items: ['Building renovation', 'Industrial building upgrades', 'Road and drainage repairs', 'Waterproofing', 'Post-construction repairs', 'Maintenance contracts'] },
+  { id: 'design', cat: null, title: 'Design and approvals', text: 'Drawings, 3D views and building plan approvals, plus the finishing work around the building.', items: ['Architectural design', '3D modelling', 'Building plan approvals', 'Landscaping', 'Plantation', 'Fencing'] },
 ];
-const photoOf = ([slug, i]) => bySlug[slug]?.photos[i];
+/* ---------- photo references from site.json (never hard-coded, never crash) ---------- */
+const PH = site.placeholders || {};
+const byFeat = projects.filter((p) => p.photos.length).sort((a, b) => (a.featured || 99) - (b.featured || 99));
+// A ref is "placeholder:<name>" or ["project-slug", photoIndex]. Unknown refs resolve to null.
+const resolve = (ref) => {
+  if (typeof ref === 'string' && ref.startsWith('placeholder:')) { const m = PH[ref.slice(12)]; return m ? { ph: m, label: m.label, alt: m.caption, p: null } : null; }
+  if (Array.isArray(ref)) { const p = bySlug[ref[0]]; const ph = p && p.photos[ref[1]]; return ph ? { ph, label: CATS[p.categories[0]] ? CATS[p.categories[0]].name : '', alt: `${p.title}, ${place(p)}`, p } : null; }
+  return null;
+};
+const catCover = (cat) => { const p = byFeat.find((x) => x.categories[0] === cat) || byFeat.find((x) => x.categories.includes(cat)) || byFeat[0]; return p ? { ph: cover(p), p, alt: `${p.title}, ${place(p)}` } : null; };
+const sectionPhoto = (key, cat) => resolve((site.sectionPhotos || {})[key]) || catCover(cat || key);
+const photoOf = (key, cat) => { const r = sectionPhoto(key, cat); return r && r.ph; };
+const refs = (list) => (list || []).map(resolve).filter(Boolean);
+const pillOf = (list, delay = 0) => list.length ? `<span class="ip" aria-hidden="true" style="animation-delay:${delay}s">${list.map((r, i) => `<img src="${asset(r.ph.file)}-480.webp" alt="" width="480" height="${Math.round(480 * r.ph.h / r.ph.w)}"${i ? ' loading="lazy"' : ''}${i === 0 ? ' class="on"' : ''}>`).join('')}</span>` : '';
+const badge = (href, label, text = 'DREAM HEIGHTS INFRATECH · FOUNDATION TO FINISH · ') => `<div class="badge"><svg class="badge-ring" viewBox="0 0 132 132" aria-hidden="true"><defs><path id="bc-${label.length}" d="M66 66m-52 0a52 52 0 1 1 104 0a52 52 0 1 1-104 0"/></defs><text><textPath href="#bc-${label.length}">${esc(text)}</textPath></text></svg><a href="${href}" aria-label="${esc(label)}">${ic('up')}</a></div>`;
+const gableMini = (list) => list.length ? `<div class="gable-mini" aria-hidden="true">${list.slice(0, 4).map((r, i) => `<img src="${asset(r.ph.file)}-960.webp" alt="" width="960" height="${Math.round(960 * r.ph.h / r.ph.w)}" loading="lazy"${i === 0 ? ' class="on"' : ''}>`).join('')}</div>` : '';
+const featuredCovers = () => byFeat.slice(0, 4).map((p) => ({ ph: cover(p), p }));
 const processCard = () => `<section class="card reveal" aria-label="How we work">${head({ label: 'How we work', title: 'From first visit <span class="dim">to handover.</span>', text: 'Every job follows the same five steps, whatever its size.' })}
 <ol class="process" data-process>${PROCESS.map(([t, d]) => `<li><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`).join('')}</ol></section>`;
 
 /* ---------- pages ---------- */
 function home() {
   DEPTH = 0;
-  const slides = site.heroSlides.map(([slug, i]) => ({ p: bySlug[slug], ph: bySlug[slug]?.photos[i] })).filter((s) => s.ph);
-  const s0 = slides[0].p;
-  const slideData = (s, n) => `data-href="${plink(s.p)}" data-place="${esc(place(s.p))}" data-title="${esc(s.p.title)}" data-meta="${esc([CATS[s.p.categories[0]].name, inr(s.p.value)].filter(Boolean).join(' · '))}" data-status="${s.p.status}" data-period="${esc(period(s.p))}" data-n="${pad2(n + 1)} / ${pad2(slides.length)}"`;
-  const clientsTop = ['Omaxe', 'Royal Green Realty', 'JBJ Perfumes'];
+  const hero = site.hero || {};
+  let windowRefs = refs(hero.window);
+  if (!windowRefs.length) windowRefs = refs(site.heroSlides);
+  if (!windowRefs.length) windowRefs = featuredCovers();
+  const fallbackPills = [featuredCovers().filter((r) => r.p.categories.includes('residential')), featuredCovers().filter((r) => r.p.categories.includes('industrial')), featuredCovers().filter((r) => r.p.categories.includes('interiors'))];
+  const pills = [0, 1, 2].map((i) => { const r = refs((hero.pills || [])[i]); return r.length ? r : fallbackPills[i]; });
   const clients = [...new Set(projects.map((p) => p.client))];
   const wb = [
-    ['Factories', 'industrial', ['vasudev-print-pack', 0], 'industrial'],
-    ['Housing', 'residential', ['royal-green-homes', 0], 'residential'],
-    ['Interiors', 'interiors', ['cafe-well-being-back-to-source', 1], 'interiors'],
-    ['Water & drainage', 'infrastructure', ['vasudev-print-pack', 3], 'infrastructure'],
-    ['Renovation', 'renovation', ['axenic-print-pack', 2], null],
-    ['Design & approvals', 'design', ['sun-industries', 0], null],
+    ['Factories', 'industrial', photoOf('industrial'), 'industrial'],
+    ['Housing', 'residential', photoOf('residential'), 'residential'],
+    ['Interiors', 'interiors', photoOf('interiors-tile', 'interiors'), 'interiors'],
+    ['Water & drainage', 'infrastructure', photoOf('infrastructure'), 'infrastructure'],
+    ['Renovation', 'renovation', photoOf('renovation', 'industrial'), null],
+    ['Design & approvals', 'design', photoOf('design', 'interiors'), null],
   ];
-  const notchPhoto = photoOf(['royal-green-homes', 0]);
+  const st = sectionPhoto('statement', 'residential');
+  const stP = st && st.p;
+  const W1 = windowRefs[0];
   const body = `
-<section class="hero" aria-label="Introduction">
-<div class="card hero-copy">
-<div><span class="tag">Civil &amp; interior contractors · Pinjore</span>
-<h1>Foundation to final finish.</h1>
-<p class="lead">We build factories, homes and commercial interiors across ${esc(listJoin(STATES))}, with our own engineers on every site.</p>
-<div class="btn-row"><a class="btn btn--ink" href="${link('contact/')}#enquiry">Start a project ${ring()}</a><a class="btn btn--ghost" href="${link('projects/')}">See projects</a></div></div>
-<div class="trust"><span class="logos" aria-hidden="true">${clientsTop.map((c) => `<span>${esc(c.split(' ').map((w) => w[0]).join('').slice(0, 2))}</span>`).join('')}</span><span>Built for <strong>Omaxe</strong>, <strong>Royal Green Realty</strong>, <strong>JBJ Perfumes</strong> and ${clients.length - 3} more</span></div>
-</div>
-<div class="card card--photo hero-photo" data-hero>
-<ul class="hero-slides">${slides.map((s, n) => `<li class="hero-slide${n === 0 ? ' is-active' : ''}" ${slideData(s, n)}>${img(s.ph, { sizes: '(min-width: 1000px) 50vw, 100vw', alt: `${s.p.title}, ${place(s.p)}`, eager: n === 0, want: 1600, lazySwap: n > 0 })}</li>`).join('')}</ul>
-<span class="tag tag--glass${s0.status === 'ongoing' ? ' tag--live' : ''}" data-hero-tag>${s0.status === 'ongoing' ? 'On site now' : 'Completed'}</span>
-<div class="float">
-<div class="float-top"><span data-hero-place>${esc(place(s0))}</span><span data-hero-n>01 / ${pad2(slides.length)}</span></div>
-<div class="float-row"><div><h2><a href="${plink(s0)}" data-hero-link style="text-decoration:none">${esc(s0.title)}</a></h2><p class="float-meta" data-hero-meta>${esc([CATS[s0.categories[0]].name, inr(s0.value)].filter(Boolean).join(' · '))}</p></div>
-<div class="float-nav"><button class="circle-btn" type="button" data-hero-prev aria-label="Previous project">${ic('left')}</button><button class="circle-btn" type="button" data-hero-next aria-label="Next project">${ic('right')}</button></div></div>
-<div data-hero-stage${s0.status === 'ongoing' ? '' : ' hidden'}>${stageBar()}</div>
-<p class="float-meta" data-hero-period${s0.status === 'ongoing' ? ' hidden' : ''}>Completed · ${esc(period(s0))}</p>
-</div>
-</div>
-<div class="hero-stats">
-<div class="card card--gold stat-card"><span class="label">Handed over</span><div><div class="big" data-count>${done.length}</div><p style="margin-top:12px">projects completed, and ${ongoing.length} more on site now.</p></div></div>
-<div class="card card--ink stat-card"><span class="label">Largest contract</span><div><div class="big">${inrShort(topValue.value).replace(/ (cr|L)$/, '<small>$1</small>')}</div><p style="margin-top:12px">for a single project, including ${esc(topValue.title)}.</p></div></div>
-</div>
-<div class="card hero-chips"><div style="display:flex;justify-content:space-between;gap:16px;align-items:center"><span class="label">What we build</span><a class="text-link" href="${link('services/')}">All services ${ic('up')}</a></div>
+<section class="gable" id="gable" aria-label="Homes, factories and interiors">
+<div class="gable-stage"><div class="gable-card" id="gable-card">
+<div class="gable-head" id="gable-head"><h1><span class="w"><span>We build</span></span> ${pillOf(pills[0], .35)} <span class="w"><span style="animation-delay:.08s">homes,</span></span> ${pillOf(pills[1], .5)} <span class="w"><span style="animation-delay:.16s">factories</span></span> <span class="w"><span class="soft" style="animation-delay:.24s">&amp;</span></span> ${pillOf(pills[2], .65)} <span class="w"><span style="animation-delay:.32s">interiors.</span></span></h1></div>
+<div class="gable-lede" id="gable-lede"><p>Civil and interior contractors from Pinjore, building across ${esc(listJoin(STATES))}, with our own engineers on every site.</p><div class="btn-row"><a class="btn btn--ink" href="${link('contact/')}#enquiry">Start a project ${ring()}</a><a class="btn btn--ghost" href="${link('projects/')}">See our work</a></div></div>
+<div class="gable-win" id="gable-win"><div class="gable-slides">${windowRefs.map((r, n) => `<img${n === 0 ? ' class="on"' : ''} src="${asset(r.ph.file)}-${pick(r.ph, 1600)}.webp" srcset="${srcset(r.ph)}" sizes="100vw" alt="${esc(r.alt)}" width="${r.ph.w}" height="${r.ph.h}" data-label="${pad2(n + 1)} · ${esc(r.label || '')}"${n === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`).join('')}</div></div>
+<div class="gable-cap" id="gable-cap"><span class="tag tag--dark" id="gable-cap-text">01 · ${esc(W1.label || '')}</span></div>
+<div class="gable-badge" id="gable-badge">${badge(link('projects/'), 'See our projects')}</div>
+<div class="gable-final" id="gable-final"><h2>Built for families, <em>factories and founders.</em></h2><div class="btn-row"><a class="btn btn--gold" href="${link('contact/')}#enquiry">Start a project ${ring()}</a><a class="btn btn--line-light" href="${link('projects/')}">See our work</a></div></div>
+</div></div>
+</section>
+
+<section class="intro-row" aria-label="At a glance">
+<div class="card card--gold stat-card reveal"><span class="label">Handed over</span><div><div class="big" data-count>${done.length}</div><p style="margin-top:12px">projects completed, and ${ongoing.length} more on site now.</p></div></div>
+${topValue ? `<div class="card card--ink stat-card reveal"><span class="label">Largest contract</span><div><div class="big">${inrShort(topValue.value).replace(/ (cr|L)$/, '<small>$1</small>')}</div><p style="margin-top:12px">for a single project, including ${esc(topValue.title)}.</p></div></div>` : ''}
+<div class="card hero-chips reveal"><div style="display:flex;justify-content:space-between;gap:16px;align-items:center"><span class="label">What we build</span><a class="text-link" href="${link('services/')}">All services ${ic('up')}</a></div>
 <div class="chip-cloud">${[['Factories', 'industrial'], ['Warehouses', 'industrial'], ['Office blocks', 'industrial'], ['Apartments', 'residential'], ['Villas', 'residential'], ['Cafés & restaurants', 'interiors'], ['Offices & receptions', 'interiors'], ['Rainwater harvesting', 'infrastructure'], ['Renovation', 'renovation'], ['Plan approvals', 'design']].map(([l, id]) => `<a href="${link('services/')}#${id}">${esc(l)}</a>`).join('')}</div></div>
 </section>
 
 <section class="card card--ink marquee" aria-label="Clients"><div class="marquee-track">${[0, 1].map((k) => clients.map((c) => `<span${k ? ' aria-hidden="true"' : ''}>${esc(c)}</span>`).join('')).join('')}</div></section>
 
-<section class="card reveal" aria-label="What we do">
+${st ? `<section class="card reveal" aria-label="What we do">
 <div class="statement-top"><p>A civil construction firm from Pinjore, Panchkula. One team handles the structure, the services and the finishing, so you deal with one contractor from start to finish.</p><a class="btn btn--ghost" href="${link('about/')}">About us ${ring()}</a></div>
 <h2 class="giant"><span class="sub">We build</span>Factories. Homes. <span class="gold">Interiors.</span></h2>
-<div class="notch"><figure>${img(notchPhoto, { sizes: '100vw', want: 1600, alt: 'Slab reinforcement at Royal Green Homes, Bahadurgarh' })}</figure>
-<div class="notch-caption"><span class="index">On site</span><a href="${plink(bySlug['royal-green-homes'])}">Royal Green Homes, Bahadurgarh</a></div></div>
-</section>
+<div class="roof"><figure>${img(st.ph, { sizes: '100vw', want: 1600, alt: st.alt })}</figure>
+${stP ? `<div class="roof-caption"><span class="index">${stP.status === 'ongoing' ? 'On site' : 'Completed'}</span><a href="${plink(stP)}">${esc(stP.title)}, ${esc(town(stP))}</a></div>` : ''}</div>
+</section>` : ''}
 
 <section class="card reveal" aria-label="Selected projects" data-slider>
-<div class="slider-head"><div><span class="tag">Selected work</span><h2 style="margin-top:20px">Recent projects <span class="dim">(${projects.length})</span></h2></div>
+<div class="slider-head"><div><span class="tag">Selected work</span><h2 style="margin-top:20px">Recent ${pillOf(featuredCovers(), .2)} projects <span class="dim">(${projects.length})</span></h2></div>
 <div class="slider-ctrl"><button class="circle-btn" type="button" data-slide="-1" aria-label="Scroll back">${ic('left')}</button><button class="circle-btn" type="button" data-slide="1" aria-label="Scroll forward">${ic('right')}</button><a class="btn btn--ink btn--sm" href="${link('projects/')}">All projects ${ring()}</a></div></div>
 <div class="slider" tabindex="0" aria-label="Projects">${featured.map((p, n) => pcard(p, n + 1, { sizes: '(min-width: 700px) 460px, 84vw' })).join('')}
 <a class="pcard card--ink" href="${link('projects/')}" style="background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:28px"><span class="label">All work</span><div><h3 style="font-size:2.25rem;max-width:8ch">See all ${projects.length} projects</h3><span class="ring-link ring-link--gold" style="margin-top:24px">${ic('up')}</span></div></a></div>
 </section>
 
 <section class="numbers" aria-label="Numbers">
-<a class="card card--gold num-feature reveal" href="${plink(biggest)}" style="text-decoration:none"><span class="label">Largest single building</span>
+${biggest ? `<a class="card card--gold num-feature reveal" href="${plink(biggest)}" style="text-decoration:none"><span class="label">Largest single building</span>
 <div class="big"><span data-count>${biggest.size.toLocaleString('en-IN')}</span>${biggest.sizePlus ? '+' : ''}<small>sq ft</small></div>
-<div class="foot"><p>${esc(biggest.title)}: ${esc((biggest.scope || '').toLowerCase())} in ${esc(place(biggest))}.</p>${BIG_ARROW}</div></a>
+<div class="foot"><p>${esc(biggest.title)}${biggest.scope ? `: ${esc(biggest.scope.toLowerCase())}` : ''} in ${esc(place(biggest))}.</p>${BIG_ARROW}</div></a>` : ''}
 ${numGrid()}
 </section>
 
 <section class="webuild" aria-label="What we build">
 <div class="card card--ink webuild-intro on-ink reveal"><div><span class="tag">What we build</span><h2 style="margin-top:20px">Six kinds of work.</h2><p class="muted" style="margin-top:16px">From factory sheds to café interiors. Each one links to the details and the jobs behind it.</p></div><a class="btn btn--white btn--sm" href="${link('services/')}">All services ${ring()}</a></div>
-<div class="wb-row">${wb.map(([l, id, ph, cat]) => { const n = cat ? projects.filter((p) => p.categories.includes(cat)).length : 0; return `<a class="wb reveal" href="${link('services/')}#${id}"><span class="wb-img">${img(photoOf(ph), { sizes: '(min-width: 1000px) 30vw, 170px', want: 480, alt: '' })}</span><div><h3>${esc(l)}</h3><small>${n ? `${n} project${n > 1 ? 's' : ''}` : 'Service'}</small></div></a>`; }).join('')}</div>
+<div class="wb-row">${wb.map(([l, id, ph, cat]) => { const n = cat ? projects.filter((p) => p.categories.includes(cat)).length : 0; return `<a class="wb reveal" href="${link('services/')}#${id}"><span class="wb-img">${ph ? img(ph, { sizes: '(min-width: 1000px) 30vw, 170px', want: 480, alt: '' }) : ''}</span><div><h3>${esc(l)}</h3><small>${n ? `${n} project${n > 1 ? 's' : ''}` : 'Service'}</small></div></a>`; }).join('')}</div>
 </section>
 
 ${ongoing.length ? `<section class="card card--ink on-ink reveal" aria-label="Under construction">${head({ label: 'On site now', title: 'Under construction.', text: 'Projects our engineers are running today.' })}
@@ -336,7 +347,7 @@ ${placesHtml()}
 <div class="card quote-card reveal"><div><span class="tag">From our clients</span></div><div><div class="quote-mark" aria-hidden="true">&ldquo;</div><div class="placeholder"><strong>Client quote goes here.</strong> One or two lines from a client, with their name and company, used only with their permission.</div></div></div>
 <div class="card reveal">${head({ label: 'Questions', title: 'Good to know.' })}${faqHtml(FAQ.slice(0, 4))}</div>
 </section>`;
-  shell({ path: '', title: `${site.name} | Civil contractors in Pinjore, Panchkula`, description: `Civil and interior contractors in Pinjore, Haryana. Factories, housing and commercial interiors across ${listJoin(STATES)}. Call ${site.phoneDisplay}.`, body, ld: [orgLD()] });
+  shell({ path: '', title: `${site.name} | Civil contractors in Pinjore, Panchkula`, description: `Civil and interior contractors in Pinjore, Haryana. Factories, housing and commercial interiors across ${listJoin(STATES)}. Call ${site.phoneDisplay}.`, body, ld: [orgLD()], og: W1 && W1.p ? `images/og/${W1.p.slug}.jpg` : 'images/og/default.jpg' });
 }
 
 function projectsIndex() {
@@ -345,7 +356,7 @@ function projectsIndex() {
   const statusChips = [['all', 'Any status'], ['completed', 'Completed'], ['ongoing', 'On site']].map(([v, l]) => `<button class="chip" type="button" data-filter="status" data-value="${v}" aria-pressed="${v === 'all'}">${l}</button>`).join('');
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'Projects']])}<h1>Projects</h1><p class="lead" style="margin-top:20px">Factory buildings, housing, café interiors and water systems in ${esc(listJoin(STATES))}.</p></div>
-<div class="side"><div class="mini-stats"><div><b>${projects.length}</b><span>Total</span></div><div><b>${done.length}</b><span>Completed</span></div><div><b>${ongoing.length}</b><span>On site</span></div></div></div></section>
+<div class="side">${gableMini(featuredCovers())}<div class="mini-stats"><div><b>${projects.length}</b><span>Total</span></div><div><b>${done.length}</b><span>Completed</span></div><div><b>${ongoing.length}</b><span>On site</span></div></div></div></section>
 <div class="filterbar" data-filter-scope="#project-list" data-noun="projects">
 <div class="chips" role="group" aria-label="Type of project">${catChips}</div>
 <div class="chips" role="group" aria-label="Status">${statusChips}</div>
@@ -416,7 +427,7 @@ function gallery() {
   const tiles = all.map(({ p, x }) => `<figure data-item data-project="${p.slug}"><button type="button" data-full="${largest(x)}" data-project="${esc(p.title)} · ${esc(town(p))}" data-caption="${esc(x.caption)}${x.stage === 'construction' ? ' (during construction)' : ''}" data-href="${plink(p)}" data-alt="${esc(x.caption)}" aria-label="Open photo: ${esc(x.caption)}, ${esc(p.title)}">${img(x, { sizes: '(min-width: 1400px) 25vw, (min-width: 1000px) 33vw, 50vw', want: 480 })}</button><figcaption><strong>${esc(p.title)}</strong>${esc(x.caption)}</figcaption></figure>`).join('');
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'Gallery']])}<h1>Gallery</h1><p class="lead" style="margin-top:20px">From bare sites to finished rooms. Choose a project to see only its photos.</p></div>
-<div class="side"><div class="mini-stats"><div><b>${all.length}</b><span>Photos</span></div><div><b>${withPhotos.length}</b><span>Projects</span></div></div></div></section>
+<div class="side">${gableMini(featuredCovers().slice(1).concat(featuredCovers().slice(0, 1)))}<div class="mini-stats"><div><b>${all.length}</b><span>Photos</span></div><div><b>${withPhotos.length}</b><span>Projects</span></div></div></div></section>
 <div class="filterbar" data-filter-scope="#gallery-grid" data-noun="photos"><div class="chips" role="group" aria-label="Project">${chips}</div><span class="filter-count" data-filter-count aria-live="polite">${all.length} photos</span></div>
 <div class="masonry" id="gallery-grid" data-lightbox>${tiles}</div>
 <p class="card empty" data-filter-empty hidden>No photos for this project yet.</p>`;
@@ -427,8 +438,8 @@ function services() {
   DEPTH = 1;
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'Services']])}<h1>Services</h1><p class="lead" style="margin-top:20px">Civil construction, interiors and site services for factories, housing and commercial buildings. One team for design, structure, services and finishing.</p></div>
-<div class="side"><div class="chip-cloud" style="justify-content:flex-end">${SERVICES.map((s) => `<a href="#${s.id}">${esc(s.title)}</a>`).join('')}</div></div></section>
-${SERVICES.map((s, n) => { const rel = s.cat ? projects.filter((p) => p.categories.includes(s.cat)) : []; return `<section class="svc reveal" id="${s.id}" aria-label="${esc(s.title)}"><div class="card card--photo svc-photo">${img(photoOf(s.photo), { sizes: '(min-width: 1000px) 50vw, 100vw', alt: s.title })}</div>
+<div class="side">${gableMini(['industrial', 'residential', 'interiors', 'infrastructure'].map((k) => sectionPhoto(k)).filter(Boolean))}<div class="chip-cloud" style="justify-content:flex-end">${SERVICES.map((s) => `<a href="#${s.id}">${esc(s.title)}</a>`).join('')}</div></div></section>
+${SERVICES.map((s, n) => { const rel = s.cat ? projects.filter((p) => p.categories.includes(s.cat)) : []; return `<section class="svc reveal" id="${s.id}" aria-label="${esc(s.title)}"><div class="card card--photo svc-photo">${img(photoOf(s.id, s.cat || (s.id === 'design' ? 'interiors' : 'industrial')), { sizes: '(min-width: 1000px) 50vw, 100vw', alt: s.title })}</div>
 <div class="card svc-text"><div><span class="index">${pad2(n + 1)} / ${pad2(SERVICES.length)}</span><h2>${esc(s.title)}</h2><p class="lead">${esc(s.text)}</p></div><ul class="svc-items">${s.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
 <div class="svc-projects">${rel.length ? `<span class="label">Projects</span>${rel.map((p) => `<a href="${plink(p)}">${esc(p.title)}</a>`).join('')}` : `<a class="btn btn--ink btn--sm" href="${waLink(`Hello, I would like to ask about ${s.title.toLowerCase()}.`)}">Ask about this ${ring('wa')}</a>`}</div></div></section>`; }).join('')}
 ${processCard()}
@@ -442,7 +453,7 @@ function about() {
   const initials = (n) => n.replace(/^Er\.\s*/, '').split(/\s+/).map((w) => w[0]).join('').replace('.', '').slice(0, 2);
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'About']])}<h1>Built by <span class="dim">engineers.</span></h1><p class="lead" style="margin-top:20px">Dream Heights Infratech is a civil construction firm from Pinjore, Panchkula, building for manufacturers, developers and business owners across ${esc(listJoin(STATES))}.</p></div>
-<div class="side"><a class="btn btn--ink" href="${link('projects/')}">See our projects ${ring()}</a></div></section>
+<div class="side">${gableMini(featuredCovers().slice(2).concat(featuredCovers().slice(0, 2)))}<a class="btn btn--ink" href="${link('projects/')}">See our projects ${ring()}</a></div></section>
 <section class="numbers" aria-label="Story and numbers"><div class="card reveal"><span class="tag">Our story</span><div class="placeholder" style="margin-top:28px"><strong>Your story goes here.</strong> Who started the firm, when and why, and what kind of work you are known for. Five to eight sentences in your own words; we will edit it together.</div></div>${numGrid()}</section>
 <section class="card card--soft reveal" aria-label="Team">${head({ label: 'Team', title: 'The people <span class="dim">on site.</span>', text: 'Photos and short bios to be added.' })}
 <ul class="team">${TEAM.map(([n, r]) => `<li class="person"><div class="photo" aria-hidden="true"><div>${esc(initials(n))}<small>Photo to come</small></div></div><h3>${esc(n)}</h3><p>${esc(r)}</p></li>`).join('')}</ul></section>
@@ -461,7 +472,7 @@ function contact() {
   const opt = (arr) => arr.map((o) => `<option>${esc(o)}</option>`).join('');
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'Contact']])}<h1>Let’s talk <span class="dim">about your site.</span></h1><p class="lead" style="margin-top:20px">Call or WhatsApp for the quickest answer. For a site visit, send the location and a rough size of the plot or building.</p></div>
-<div class="side"><span class="tag tag--live">${ongoing.length} sites live right now</span></div></section>
+<div class="side">${gableMini(refs((site.hero || {}).window).concat(featuredCovers()))}<span class="tag tag--live">${ongoing.length} sites live right now</span></div></section>
 <section class="contact-bento" aria-label="Contact details and enquiry form">
 <div class="methods">
 <a class="card card--gold method" href="${tel}"><div class="top"><span class="ic">${ic('phone')}</span><span class="ring-link">${ic('up')}</span></div><div><span class="label">Call</span><b>${esc(site.phoneDisplay)}</b></div></a>

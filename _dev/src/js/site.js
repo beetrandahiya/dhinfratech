@@ -35,32 +35,76 @@
     menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
   }
 
-  /* Hero: photo slideshow with a floating project card that follows it */
-  var hero = $('[data-hero]');
-  if (hero) {
-    var slides = $$('.hero-slide', hero), i = 0, timer = null, paused = false;
-    var el = { tag: $('[data-hero-tag]', hero), place: $('[data-hero-place]', hero), n: $('[data-hero-n]', hero), link: $('[data-hero-link]', hero), meta: $('[data-hero-meta]', hero), stage: $('[data-hero-stage]', hero), period: $('[data-hero-period]', hero) };
-    var load = function (s) { var im = s && $('img', s); if (im && im.dataset.srcset) { im.srcset = im.dataset.srcset; im.src = im.dataset.src; delete im.dataset.srcset; } };
-    var show = function (n) {
-      n = (n + slides.length) % slides.length;
-      load(slides[n]);
-      slides[i].classList.remove('is-active'); i = n; slides[i].classList.add('is-active');
-      var d = slides[i].dataset, live = d.status === 'ongoing';
-      el.place.textContent = d.place; el.n.textContent = d.n; el.link.textContent = d.title; el.link.href = d.href; el.meta.textContent = d.meta;
-      el.tag.textContent = live ? 'On site now' : 'Completed'; el.tag.classList.toggle('tag--live', live);
-      el.stage.hidden = !live; el.period.hidden = live; el.period.textContent = 'Completed · ' + d.period;
-      load(slides[(i + 1) % slides.length]);
+  /* Home hero: the gable window. A house-shaped window grows to fill the card as the visitor scrolls. */
+  var gable = $('#gable');
+  if (gable) {
+    var card = $('#gable-card'), win = $('#gable-win'), headEl = $('#gable-head'), lede = $('#gable-lede');
+    var cap = $('#gable-cap'), capText = $('#gable-cap-text'), badgeEl = $('#gable-badge'), fin = $('#gable-final');
+    var G = null;
+    var geom = function () {
+      var W = card.clientWidth, H = card.clientHeight, narrow = W < 900;
+      var gw = narrow ? W - 40 : Math.min(W * .44, 720), gh = narrow ? Math.min(H * .44, gw * .82) : Math.min(H * .62, gw * .86);
+      var R = narrow ? W - 20 : W - Math.max(20, W * .035), L = R - gw, B = H - (narrow ? 20 : Math.max(20, H * .05)), wall = gh * .6;
+      G = { from: [[L, B], [R, B], [R, B - wall], [(L + R) / 2, B - gh], [L, B - wall]], to: [[0, H], [W, H], [W, 0], [W / 2, 0], [0, 0]], L: L, R: R, B: B, wall: wall };
     };
-    var restart = function () { clearInterval(timer); if (!reduce && slides.length > 1) timer = setInterval(function () { if (!paused && !document.hidden) show(i + 1); }, 6000); };
-    $('[data-hero-next]', hero).addEventListener('click', function () { show(i + 1); restart(); });
-    $('[data-hero-prev]', hero).addEventListener('click', function () { show(i - 1); restart(); });
-    hero.addEventListener('mouseenter', function () { paused = true; });
-    hero.addEventListener('mouseleave', function () { paused = false; });
-    hero.addEventListener('focusin', function () { paused = true; });
-    hero.addEventListener('focusout', function () { paused = false; });
-    setTimeout(function () { load(slides[1]); }, 2000);
-    restart();
+    var easeIO = function (t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
+    var paint = function () {
+      var r = gable.getBoundingClientRect(), total = gable.offsetHeight - card.offsetHeight;
+      var p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 0, e = reduce ? 0 : easeIO(Math.min(1, p / .8));
+      win.style.clipPath = 'polygon(' + G.from.map(function (a, i) { var b = G.to[i]; return (a[0] + (b[0] - a[0]) * e).toFixed(1) + 'px ' + (a[1] + (b[1] - a[1]) * e).toFixed(1) + 'px'; }).join(',') + ')';
+      win.style.setProperty('--zoom', (1.25 - .25 * e).toFixed(3));
+      win.style.setProperty('--shade', Math.min(1, e * 1.4).toFixed(3));
+      headEl.style.opacity = Math.max(0, 1 - e * 2.2).toFixed(3);
+      headEl.style.transform = 'translateY(' + (-e * 120).toFixed(1) + 'px)';
+      lede.style.opacity = Math.max(0, 1 - e * 3).toFixed(3);
+      var fade = Math.max(0, 1 - e * 4).toFixed(3);
+      cap.style.opacity = fade;
+      cap.style.transform = 'translate(' + (G.L + 16) + 'px,' + (G.B - 50 + e * 40) + 'px)';
+      badgeEl.style.opacity = fade;
+      badgeEl.style.transform = 'translate(' + (G.R - badgeEl.offsetWidth * .6) + 'px,' + (G.B - G.wall - badgeEl.offsetHeight * .55) + 'px)';
+      fin.classList.toggle('on', e > .9 || (reduce && p > .5));
+    };
+    var queued = false;
+    var onGableScroll = function () { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; paint(); }); };
+    geom(); paint();
+    addEventListener('scroll', onGableScroll, { passive: true });
+    addEventListener('resize', function () { geom(); paint(); });
+    var slidesG = $$('.gable-slides img', win), gi = 0;
+    if (slidesG.length > 1 && !reduce) setInterval(function () {
+      if (document.hidden) return;
+      slidesG[gi].classList.toggle('on', false);
+      gi = (gi + 1) % slidesG.length;
+      slidesG[gi].classList.toggle('on', true);
+      capText.textContent = slidesG[gi].dataset.label || '';
+    }, 3800);
   }
+
+  /* Photo pills inside headlines, and the small gable windows in page headers: cycle their photos */
+  $$('.ip').forEach(function (pill, n) {
+    var imgs = $$('img', pill), i = 0;
+    if (imgs.length < 2 || reduce) return;
+    setTimeout(function () {
+      setInterval(function () {
+        if (document.hidden) return;
+        var a = imgs[i];
+        a.classList.toggle('on', false); a.classList.toggle('out', true);
+        i = (i + 1) % imgs.length;
+        var b = imgs[i];
+        b.classList.toggle('out', false); void b.offsetWidth; b.classList.toggle('on', true);
+        setTimeout(function () { a.classList.toggle('out', false); }, 950);
+      }, 2600);
+    }, 1200 + n * 700);
+  });
+  $$('.gable-mini').forEach(function (box) {
+    var imgs = $$('img', box), i = 0;
+    if (imgs.length < 2 || reduce) return;
+    setInterval(function () {
+      if (document.hidden) return;
+      imgs[i].classList.toggle('on', false);
+      i = (i + 1) % imgs.length;
+      imgs[i].classList.toggle('on', true);
+    }, 3400);
+  });
 
   /* Reveal on scroll, count-up numbers, process line */
   var countUp = function (node) {

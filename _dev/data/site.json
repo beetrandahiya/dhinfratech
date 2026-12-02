@@ -44,5 +44,157 @@
    0
   ]
  ],
- "formEndpoint": null
+ "formEndpoint": null,
+ "placeholders": {
+  "villa-pool": {
+   "file": "images/placeholder/villa-pool",
+   "w": 1920,
+   "h": 1280,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Two-storey villa with a pool",
+   "label": "Residential"
+  },
+  "timber-house": {
+   "file": "images/placeholder/timber-house",
+   "w": 1920,
+   "h": 1610,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Two-storey house with timber cladding",
+   "label": "Residential"
+  },
+  "villa-dusk": {
+   "file": "images/placeholder/villa-dusk",
+   "w": 1920,
+   "h": 1280,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "House at dusk with its lights on",
+   "label": "Residential"
+  },
+  "commercial": {
+   "file": "images/placeholder/commercial",
+   "w": 1920,
+   "h": 1490,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Commercial building at dusk",
+   "label": "Commercial"
+  },
+  "site-crew": {
+   "file": "images/placeholder/site-crew",
+   "w": 1920,
+   "h": 1280,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Engineers on a large slab before the pour",
+   "label": "Industrial"
+  },
+  "rebar": {
+   "file": "images/placeholder/rebar",
+   "w": 1920,
+   "h": 1399,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Crew tying column reinforcement",
+   "label": "Industrial"
+  },
+  "interior": {
+   "file": "images/placeholder/interior",
+   "w": 1920,
+   "h": 1306,
+   "sizes": [
+    480,
+    960,
+    1920
+   ],
+   "caption": "Open-plan living room with timber wall",
+   "label": "Interiors"
+  }
+ },
+ "hero": {
+  "_note": "Entries like \"placeholder:villa-pool\" are stock photos (Unsplash) standing in until real project photos arrive. Replace them with [\"project-slug\", photoIndex].",
+  "window": [
+   "placeholder:villa-pool",
+   "placeholder:timber-house",
+   "placeholder:commercial",
+   "placeholder:villa-dusk"
+  ],
+  "pills": [
+   [
+    "placeholder:villa-pool",
+    "placeholder:timber-house",
+    "placeholder:villa-dusk"
+   ],
+   [
+    "placeholder:commercial",
+    "placeholder:site-crew",
+    "placeholder:rebar"
+   ],
+   [
+    [
+     "cafe-well-being-back-to-source",
+     10
+    ],
+    "placeholder:interior",
+    [
+     "sun-industries",
+     0
+    ]
+   ]
+  ]
+ },
+ "sectionPhotos": {
+  "industrial": [
+   "vasudev-print-pack",
+   0
+  ],
+  "residential": [
+   "royal-green-homes",
+   0
+  ],
+  "interiors": [
+   "cafe-well-being-back-to-source",
+   10
+  ],
+  "infrastructure": [
+   "vasudev-print-pack",
+   3
+  ],
+  "renovation": [
+   "axenic-print-pack",
+   2
+  ],
+  "design": [
+   "sun-industries",
+   0
+  ],
+  "statement": [
+   "royal-green-homes",
+   0
+  ],
+  "interiors-tile": [
+   "cafe-well-being-back-to-source",
+   1
+  ]
+ }
 }
