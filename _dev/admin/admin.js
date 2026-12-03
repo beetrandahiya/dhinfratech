@@ -1,4 +1,7 @@
-/* Dream Heights admin — plain JavaScript, no libraries. Talks only to server.mjs on this computer. */
+/* Dream Heights admin — plain JavaScript, no libraries.
+   Two modes, one page: on the laptop it talks to server.mjs (local mode); online it talks to the Cloudflare Worker
+   in _dev/admin-cloud (cloud mode), where every save is a commit that goes live by itself. The page knows which
+   from <html data-mode="cloud"> (added when the online admin is built) and from /api/data's "mode". */
 (() => {
   'use strict';
 
@@ -17,7 +20,8 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-  const S = { projects: [], site: null, logos: [], problems: [], fixed: { photos: [], slugs: [] }, dryRun: false, log: [] };
+  const S = { projects: [], site: null, logos: [], problems: [], fixed: { photos: [], slugs: [] }, dryRun: false, log: [], mode: document.documentElement.dataset.mode === 'cloud' ? 'cloud' : 'local', user: null, versions: null, liveUrl: '' };
+  const cloud = () => S.mode === 'cloud';
   try { S.log = JSON.parse(sessionStorage.getItem('dh-admin-log') || '[]'); } catch { /* private window */ }
   let dirtyCheck = null;
   let current = '';
@@ -71,9 +75,15 @@
   async function api(path, body) {
     let res;
     try {
-      res = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      res = await fetch(path, body === undefined ? { cache: 'no-store', redirect: 'manual' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'manual' });
     } catch {
-      throw Object.assign(new Error("The admin isn't running any more, so nothing could be saved."), { fix: 'In the terminal (black window), run npm run admin again, then reload this page.' });
+      throw Object.assign(cloud() ? new Error("Couldn't reach the online admin, so nothing was saved.") : new Error("The admin isn't running any more, so nothing could be saved."), {
+        fix: cloud() ? 'Check the internet connection and try again. If the page was open for a long time, your sign-in may have run out: reload the page (press F5) and sign in again.' : 'In the terminal (black window), run npm run admin again, then reload this page.',
+      });
+    }
+    // Online, an expired sign-in shows up as a redirect to the Cloudflare sign-in page instead of an answer.
+    if (res.type === 'opaqueredirect' || (cloud() && [401, 403].includes(res.status) && !/json/.test(res.headers.get('content-type') || ''))) {
+      throw Object.assign(new Error('Your sign-in has run out, so nothing was saved.'), { fix: 'Copy anything you typed that you want to keep, then reload the page (press F5) and sign in again with your email code.', status: 401 });
     }
     let data = null;
     try { data = await res.json(); } catch { /* not JSON */ }
@@ -83,6 +93,7 @@
     return data;
   }
   function absorb(r) {
+    if (r.versions) S.versions = r.versions;
     if (r.projects) S.projects = r.projects;
     if (r.site) S.site = r.site;
     if (r.problems) S.problems = r.problems;
@@ -94,6 +105,39 @@
     absorb(r);
     S.fixed = r.fixed || S.fixed;
     S.dryRun = !!r.dryRun;
+    S.mode = r.mode === 'cloud' ? 'cloud' : 'local';
+    S.user = r.user || null;
+    S.liveUrl = r.liveUrl || '';
+    S.rendererCurrent = r.rendererCurrent !== false;
+    S.logoutUrl = r.logoutUrl || '/cdn-cgi/access/logout';
+  }
+  /* ---------- online (cloud) mode ---------- */
+  const liveBase = () => String(S.liveUrl || S.site?.url || '').replace(/\/+$/, '');
+  const liveLink = (p = '') => `${liveBase()}/${p}`;
+  const liveHost = () => { try { return new URL(liveBase()).host.replace(/^www\./, ''); } catch { return 'the live site'; } };
+  const liveMessage = (r) => `Saved. Live on ${liveHost()} in about ${r?.pagesBy === 'github' ? 'two minutes' : 'a minute'}.`;
+  // Pictures go up one by one as git blobs; a save then refers to them by id (with a signed ticket).
+  async function uploadBlob(kind, data) { const r = await api('/api/blobs', { kind, data }); return { sha: r.sha, ticket: r.ticket }; }
+  const ogField = async (blob) => { const data = await b64(blob); return cloud() ? uploadBlob('og', data) : data; };
+  // After a change: on the laptop, "Changes saved" and the rebuild summary; online, "Saved. Live in about a minute" and a link to the commit.
+  function done(title, r) {
+    if (!cloud()) { toast(title, summary(r)); return; }
+    if (r.unchanged) { toast('Nothing to save', 'The live site already has exactly this.'); return; }
+    toast(liveMessage(r), [title, ...(r.notes || [])].join(' · '), r.commit?.url ? { href: r.commit.url, text: 'See the change on GitHub' } : null);
+  }
+  function setupChrome() {
+    if (!cloud()) return;
+    const who = $('.local-tag, .who');
+    if (who) {
+      who.className = 'who';
+      who.removeAttribute('title');
+      const email = S.user?.email;
+      who.innerHTML = `${email ? `<span class="who-email" title="Signed in as ${esc(email)}">${esc(email)}</span>` : ''}<a class="who-out" href="${esc(S.logoutUrl || '/cdn-cgi/access/logout')}">Sign out</a>`;
+    }
+    const prev = $('.preview-btn');
+    if (prev && liveBase()) { prev.href = liveLink(); prev.textContent = 'View live site'; prev.dataset.ready = ''; }
+    const nav = $('[data-nav="publish"]');
+    if (nav?.firstChild?.nodeType === 3) nav.firstChild.textContent = 'Recent changes ';
   }
   const summary = (r) => [r.output ? `Site rebuilt: ${r.output.split('\n').pop()}` : '', ...(r.notes || [])].filter(Boolean).join(' · ');
   function logAction(text) {
@@ -102,6 +146,7 @@
   }
   let countTimer;
   function refreshPublishCount() {
+    if (cloud()) return; // online there is nothing waiting to publish: every save is live
     clearTimeout(countTimer);
     countTimer = setTimeout(async () => {
       try {
@@ -130,12 +175,12 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
   }
   const clearAlerts = () => $('#alerts').replaceChildren();
   let toastTimer;
-  function toast(msg, sub = '') {
+  function toast(msg, sub = '', link = null) {
     const t = $('#toast');
-    t.innerHTML = `<span class="tick">${ic('check')}</span><span>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+    t.innerHTML = `<span class="tick">${ic('check')}</span><span>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ''}${link ? `<a href="${esc(link.href)}" target="_blank" rel="noopener">${esc(link.text)}</a>` : ''}</span>`;
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, 5500);
+    toastTimer = setTimeout(() => { t.hidden = true; }, link ? 9000 : 5500);
   }
   // In-page confirmation (never window.confirm).
   function confirmBox({ title, text, yes = 'Yes', no = 'Cancel', danger = false }) {
@@ -374,7 +419,7 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
     clearAlerts();
     const r = ROUTES.find(([re]) => re.test(hash)) || ROUTES[0];
     $$('[data-nav]').forEach((a) => (a.dataset.nav === r[2] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-    document.title = `${r[3]} · Dream Heights admin`;
+    document.title = `${cloud() && r[2] === 'publish' ? 'Recent changes' : r[3]} · Dream Heights admin`;
     r[1](hash.match(r[0]) || []);
   }
   window.addEventListener('hashchange', route);
@@ -402,7 +447,7 @@ ${S.problems.length > 10 ? `<p class="hint">…and ${S.problems.length - 10} mor
 <span class="btn btn--ink btn--sm">Edit ${ring('right')}</span></a></li>`;
     };
     view(`<section class="card page-head"><div><span class="tag">Projects</span><h1>Your projects <span class="dim">(${list.length})</span></h1>
-<p class="lead">Open a project to change its details or photos, or add a new one. Saving updates this laptop's copy of the website straight away. It goes live when you publish.</p></div>
+<p class="lead">${cloud() ? `Open a project to change its details or photos, or add a new one. Every save goes live on ${esc(liveHost())} about a minute later.` : "Open a project to change its details or photos, or add a new one. Saving updates this laptop's copy of the website straight away. It goes live when you publish."}</p></div>
 <div class="side"><div class="stats"><div><b>${list.length - ongoing}</b><span>Completed</span></div><div><b>${ongoing}</b><span>On site</span></div><div><b>${photos}</b><span>Photos</span></div></div>
 <a class="btn btn--gold" href="#/new" data-add-project>Add a project ${ring('plus')}</a></div></section>
 ${problemsCard()}
@@ -427,7 +472,7 @@ ${problemsCard()}
     view(`<section class="card page-head"><div><ol class="crumbs"><li><a href="#/projects">Projects</a></li><li aria-current="page">${isNew ? 'New project' : esc(p.title)}</li></ol>
 <h1>${isNew ? 'Add a project' : esc(p.title)}</h1>
 <p class="lead">${isNew ? 'Fill in what you know; anything marked “optional” can wait. You can add photos after the first save.' : 'Change any detail, then press Save at the bottom. Photo changes further down save on their own.'}</p></div>
-<div class="side">${isNew ? '' : `<a class="btn btn--ghost btn--sm" href="/projects/${esc(p.slug)}/" target="_blank" rel="noopener">See the page ${ring('up')}</a><button class="btn btn--danger-ghost btn--sm" type="button" data-delete>Delete project</button>`}</div></section>
+<div class="side">${isNew ? '' : `<a class="btn btn--ghost btn--sm" href="${cloud() ? esc(liveLink(`projects/${p.slug}/`)) : `/projects/${esc(p.slug)}/`}" target="_blank" rel="noopener">See the page ${ring('up')}</a><button class="btn btn--danger-ghost btn--sm" type="button" data-delete>Delete project</button>`}</div></section>
 ${fixedSlug ? `<section class="card alert alert--warn"><span class="alert-ic">${ic('alert')}</span><div><h2>Used in a fixed spot</h2><p>The page generator shows this project in a fixed place on the home page. Deleting it or changing its web address will be refused, because the site couldn't be built without it. Ask your developer if you need to.</p></div><span></span></section>` : ''}
 <form class="form" id="pform" novalidate autocomplete="off">
 <section class="card"><fieldset class="fieldset"><legend><h2>The basics</h2><p>The name and web address of the project page.</p></legend>
@@ -551,7 +596,7 @@ ${isNew ? `<section class="card"><div class="section-head"><div><span class="tag
         const data = await b64(await encode(canvas, 'image/webp', 0.86));
         let name = slugify(el.client.value || f.name.replace(/\.[^.]+$/, '')) || 'client-logo';
         for (let k = 2; S.logos.includes(`images/clients/${name}.webp`); k++) name = `${name.replace(/-\d+$/, '')}-${k}`;
-        const r = await api('/api/logos/upload', { name, data });
+        const r = await api('/api/logos/upload', cloud() ? { name, blob: await uploadBlob('logo', data) } : { name, data });
         absorb(r);
         el.clientLogo.innerHTML = logoOptions(r.path);
         update();
@@ -603,11 +648,11 @@ ${isNew ? `<section class="card"><div class="section-head"><div><span class="tag
       await busy($('[data-save]', form), 'Saving…', async () => {
         try {
           await photos?.flush();
-          const r = await api('/api/projects/save', { originalSlug: isNew ? null : p.slug, project: d });
+          const r = await api('/api/projects/save', { originalSlug: isNew ? null : p.slug, project: d, base: isNew ? undefined : S.versions?.projects?.[p.slug] });
           absorb(r);
           logAction(isNew ? `Add project ${d.title}` : `Update ${d.title}`);
           dirtyCheck = null;
-          toast(isNew ? 'Project created' : 'Changes saved', summary(r));
+          done(isNew ? 'Project created' : 'Changes saved', r);
           if (isNew || r.slug !== p.slug) location.hash = `#/project/${r.slug}`;
           else render(current);
         } catch (err) {
@@ -619,7 +664,7 @@ ${isNew ? `<section class="card"><div class="section-head"><div><span class="tag
 
     $('[data-delete]')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
-      const ok = await confirmBox({ title: `Delete “${p.title}”?`, text: `This removes the project, its ${plural(p.photos.length, 'photo')} and its page. It disappears from the live site when you next publish. This can't be undone from the admin.`, yes: 'Delete project', no: 'Keep it', danger: true });
+      const ok = await confirmBox({ title: `Delete “${p.title}”?`, text: `This removes the project, its ${plural(p.photos.length, 'photo')} and its page. It disappears from the live site ${cloud() ? 'in about a minute' : 'when you next publish'}. This can't be undone from the admin.`, yes: 'Delete project', no: 'Keep it', danger: true });
       if (!ok) return;
       await busy(btn, 'Deleting…', async () => {
         try {
@@ -628,7 +673,7 @@ ${isNew ? `<section class="card"><div class="section-head"><div><span class="tag
           absorb(r);
           logAction(`Remove project ${p.title}`);
           dirtyCheck = null;
-          toast('Project deleted', summary(r));
+          done('Project deleted', r);
           location.hash = '#/projects';
         } catch (err) { showError(err, "Couldn't delete the project"); }
       });
@@ -707,7 +752,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
         absorb(r);
         lastError = null;
         logAction(`Update photos of ${proj().title}`);
-        if (extra.og) toast('Cover photo changed', summary(r));
+        if (extra.og) done('Cover photo changed', r);
         draw();
       } catch (e) {
         lastError = e;
@@ -727,7 +772,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
     function reorder(from, to) {
       move(local, from, to);
       draw();
-      schedule(250);
+      schedule(cloud() ? 1500 : 250);
     }
     async function makeCover(file) {
       if (file === coverFile) return;
@@ -737,26 +782,26 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
       draw();
       await enqueue(async () => {
         let og;
-        try { og = await b64(await ogFromPhoto(local.find((x) => x.file === file))); } catch (e) { coverFile = prev; draw(); showError(e, "Couldn't make the share image"); return; }
+        try { og = await ogField(await ogFromPhoto(local.find((x) => x.file === file))); } catch (e) { coverFile = prev; draw(); showError(e, "Couldn't make the share image"); return; }
         await sendArrange({ og });
       });
     }
     async function remove(file) {
       const i = local.findIndex((x) => x.file === file);
-      const ok = await confirmBox({ title: `Delete photo ${i + 1}?`, text: `${local[i].caption ? `“${local[i].caption}”. ` : ''}Its files are removed from the website folder. This can't be undone from the admin.`, yes: 'Delete photo', no: 'Keep it', danger: true });
+      const ok = await confirmBox({ title: `Delete photo ${i + 1}?`, text: `${local[i].caption ? `“${local[i].caption}”. ` : ''}Its files are removed from the ${cloud() ? 'website' : 'website folder'}. This can't be undone from the admin.`, yes: 'Delete photo', no: 'Keep it', danger: true });
       if (!ok) return;
       await flush(); // the server must have the same order before we work out the next cover
       await enqueue(async () => {
         const rest = local.filter((x) => x.file !== file);
         try {
-          const og = file === coverFile && rest.length ? await b64(await ogFromPhoto(rest[0])) : undefined;
+          const og = file === coverFile && rest.length ? await ogField(await ogFromPhoto(rest[0])) : undefined;
           const r = await api('/api/photos/delete', { slug, file, og });
           absorb(r);
           lastError = null;
           local = rest;
           if (file === coverFile) coverFile = rest[0]?.file;
           logAction(`Update photos of ${proj().title}`);
-          toast('Photo deleted', summary(r));
+          done('Photo deleted', r);
           draw();
         } catch (e) { lastError = e; showError(e, "Couldn't delete the photo"); resync(); }
       });
@@ -783,12 +828,23 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
       setState();
       let ok = 0;
       let bad = 0;
+      const batch = []; // online: photos uploaded and waiting for the one commit at the end
+      let batchOg;
       for (let k = 0; k < files.length; k++) {
         const row = rows[k];
         $('[data-qsum]', root).textContent = `Photo ${k + 1} of ${files.length}…`;
         let done = null;
         try {
           done = await processPhoto(files[k], row.set);
+          if (cloud()) {
+            row.set('Uploading…', 86);
+            const item = { w: done.w, h: done.h, files: {} };
+            for (const [s, data] of Object.entries(done.files)) item.files[s] = await uploadBlob('photo', data);
+            if (!proj().photos.length && !batchOg) batchOg = await uploadBlob('og', await b64(await makeOg(done.bitmap)));
+            batch.push({ item, row, label: `Added (${done.w}×${done.h}, ${sizesFor(done.w).join(' / ')} px)` });
+            row.set('Uploaded. Saving with the others…', 95);
+            continue;
+          }
           row.set('Saving into the website folder…', 88);
           await enqueue(async () => {
             const first = proj().photos.length === 0;
@@ -806,12 +862,32 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
           bad++;
         } finally { done?.bitmap.close(); }
       }
+      let saved = null;
+      if (batch.length) {
+        $('[data-qsum]', root).textContent = `Saving ${plural(batch.length, 'photo')} to the live site…`;
+        try {
+          await enqueue(async () => {
+            saved = await api('/api/photos/add', { slug, stage, photos: batch.map((b) => b.item), og: batchOg });
+            absorb(saved);
+            local.push(...saved.photos.map((ph) => ({ ...ph })));
+            coverFile = coverOf(proj())?.file;
+            draw();
+          });
+          batch.forEach((b) => b.row.done(b.label));
+          ok += batch.length;
+        } catch (e) {
+          batch.forEach((b) => b.row.fail(`${e.message}${e.fix ? ' ' + e.fix : ''}`));
+          bad += batch.length;
+          showError(e, "Couldn't add the photos");
+        }
+      }
       uploading--;
       setState();
       $('[data-qsum]', root).textContent = `${plural(ok, 'photo')} added${bad ? `, ${bad} could not be added (see the red lines above)` : ''}.`;
       if (ok) {
         logAction(`Add photos to ${proj().title}`);
-        toast(`${plural(ok, 'photo')} added`, bad ? `${bad} could not be added. See the list.` : 'Now add a caption to each one so visitors know what they are looking at.');
+        if (saved) done(`${plural(ok, 'photo')} added`, { ...saved, notes: [bad ? `${bad} could not be added. See the list.` : 'Now add a caption to each one.'] });
+        else toast(`${plural(ok, 'photo')} added`, bad ? `${bad} could not be added. See the list.` : 'Now add a caption to each one so visitors know what they are looking at.');
       }
     }
 
@@ -820,13 +896,13 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
       if (!li || !e.target.matches('[data-cap]')) return;
       local[Number(li.dataset.i)].caption = e.target.value;
       e.target.classList.toggle('missing', !e.target.value.trim());
-      schedule(900);
+      schedule(cloud() ? 2500 : 900);
     });
     grid.addEventListener('change', (e) => {
       const li = e.target.closest('li[data-i]');
       if (!li || !e.target.matches('[data-stage]')) return;
       local[Number(li.dataset.i)].stage = e.target.value;
-      schedule(0);
+      schedule(cloud() ? 1200 : 0);
     });
     grid.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
@@ -979,11 +1055,11 @@ ${field('address.country', 'Country code', input('address.country', a.country ||
       markErrors(form, {});
       await busy($('[data-save]', form), 'Saving…', async () => {
         try {
-          const r = await api('/api/site/save', { site });
+          const r = await api('/api/site/save', { site, base: S.versions?.site });
           absorb(r);
           logAction('Update site settings');
           dirtyCheck = null;
-          toast('Settings saved', summary(r));
+          done('Settings saved', r);
           render(current);
         } catch (err) {
           markErrors(form, err.fields);
@@ -1011,7 +1087,40 @@ ${field('address.country', 'Country code', input('address.country', a.country ||
     const [label, cls] = c === '??' || c.includes('A') ? ['New', 'new'] : c.includes('D') ? ['Deleted', 'del'] : c.includes('R') ? ['Renamed', 'mod'] : ['Changed', 'mod'];
     return `<li><span class="code ${cls}">${label}</span><span class="what">${esc(describeFile(f.path))}</span><span class="path">${esc(f.path)}</span></li>`;
   }
+  // Online there is nothing to publish: every save is already a commit on GitHub. Show the recent ones instead.
+  const ago = (iso) => {
+    const t = Date.parse(iso);
+    if (!t) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+    return new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  async function viewHistory() {
+    const host = liveHost();
+    view(`<section class="card page-head"><div><span class="tag">Recent changes</span><h1>What changed <span class="dim">on the live site.</span></h1>
+<p class="lead">Online, there is no publish step: every save goes live on ${esc(host)} by itself, about a minute later. If the site still looks old after that, refresh it.</p></div>
+<div class="side"><a class="btn btn--gold" href="${esc(liveLink())}" target="_blank" rel="noopener" data-live>View live site ${ring('up')}</a></div></section>
+${S.rendererCurrent ? '' : `<section class="card alert alert--warn"><span class="alert-ic">${ic('alert')}</span><div><h2>The admin needs updating</h2><p>The website's page design is newer than this admin. Saving still works, but the pages are rebuilt on GitHub, so changes take about two minutes to appear.</p><div class="fix"><span class="label">How to fix it</span>Ask Prakrisht to run npm run deploy in the _dev/admin-cloud folder (SETUP.md, step 2).</div></div><span></span></section>`}
+<section class="card" data-history><p class="loading"><span class="spinner"></span> Loading the recent changes…</p></section>`);
+    const hash = current;
+    let h;
+    try { h = await api('/api/history'); } catch (e) {
+      if (current !== hash) return;
+      $('[data-history]').innerHTML = '<p class="muted">The list of recent changes is not available right now.</p>';
+      showError(e, "Couldn't load the recent changes");
+      return;
+    }
+    if (current !== hash) return;
+    const row = (x) => `<li><span class="code mod">${esc(ago(x.date))}</span><span class="what"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title.charAt(0).toUpperCase() + x.title.slice(1))}</a></span><span class="path">${esc(x.by ? `by ${x.by}` : '')}</span></li>`;
+    $('[data-history]').innerHTML = `<div class="section-head"><div><h2>Saved with the admin <span class="dim">(${h.items.length})</span></h2><p>Newest first. Each line is one save; open it to see exactly what changed.</p></div>
+<div class="btn-row"><button class="btn btn--ghost btn--sm" type="button" data-refresh>${ic('refresh')} Check again</button></div></div>
+${h.items.length ? `<ul class="files" data-history-list>${h.items.map(row).join('')}</ul>` : '<p class="empty-note">Nothing has been saved with the online admin yet.</p>'}`;
+    $('[data-refresh]').addEventListener('click', () => render(current));
+  }
   async function viewPublish() {
+    if (cloud()) { await viewHistory(); return; }
     const host = (S.site?.url || 'the live site').replace(/^https?:\/\//, '');
     view(`<section class="card page-head"><div><span class="tag">Publish</span><h1>Put your changes <span class="dim">on the live site.</span></h1>
 <p class="lead">Everything saved in the admin changes this laptop's copy of the website. Publishing sends it to ${esc(host)} for everyone to see. Check the preview first if you like.</p></div>
@@ -1088,13 +1197,24 @@ ${field('message', 'What changed? <span class="opt">(a short note kept in the si
   }
 
   /* ---------- start ---------- */
+  // Can this browser make WebP pictures? (Safari, and every browser on iPhone and iPad, can't yet.)
+  const canWebp = () => { try { const c = document.createElement('canvas'); c.width = c.height = 2; return c.toDataURL('image/webp').startsWith('data:image/webp'); } catch { return false; } };
   async function init() {
+    setupChrome();
     try { await load(); } catch (e) {
       $('#view').innerHTML = '';
       showError(e, "The admin couldn't load the website data");
       return;
     }
-    if (!/(Chrome|Chromium|Edg)\//.test(navigator.userAgent)) {
+    setupChrome();
+    if (cloud()) {
+      if (!canWebp()) {
+        const w = document.createElement('section');
+        w.className = 'card alert alert--warn';
+        w.innerHTML = `<span class="alert-ic">${ic('alert')}</span><div><h2>Photos can't be added from this browser</h2><p>Changing details and settings works here, but adding photos or choosing a cover needs Google Chrome or Microsoft Edge on a computer or an Android phone. iPhones and iPads can't make the WebP pictures the website uses.</p></div><span></span>`;
+        $('#main').prepend(w);
+      }
+    } else if (!/(Chrome|Chromium|Edg)\//.test(navigator.userAgent)) {
       const w = document.createElement('section');
       w.className = 'card alert alert--warn';
       w.innerHTML = `<span class="alert-ic">${ic('alert')}</span><div><h2>Please use Chrome or Edge</h2><p>This admin is made for Google Chrome or Microsoft Edge. In this browser, photos may not be processed correctly.</p></div><span></span>`;

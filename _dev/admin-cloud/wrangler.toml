@@ -1,0 +1,34 @@
+# Dream Heights online admin: a Cloudflare Worker with static assets. Setup steps: SETUP.md.
+name = "dhinfratech-admin"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# Copies the admin page from ../admin into ./public before every dev or deploy.
+[build]
+command = "node scripts/prepare.mjs"
+watch_dir = ["src", "../admin", "../tools"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# After moving DNS to Cloudflare (SETUP.md, step 3, option A), remove the # from the next line and deploy again.
+# routes = [{ pattern = "admin.dhinfratech.in", custom_domain = true }]
+
+[vars]
+GITHUB_REPO = "beetrandahiya/dhinfratech"
+GITHUB_BRANCH = "main"
+GITHUB_API_BASE = "https://api.github.com"
+LIVE_URL = "https://www.dhinfratech.in"
+# From Cloudflare Zero Trust (SETUP.md, step 4). The admin refuses every request until these are filled in.
+TEAM_DOMAIN = "YOUR-TEAM.cloudflareaccess.com"
+ACCESS_AUD = "PASTE-THE-AUD-TAG-HERE"
+# Two secrets, never written here because this repo is public:
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put ALLOWED_EMAILS     e.g.  you@gmail.com=Prakrisht,brother@gmail.com=Deepak
+# ALLOWED_EMAILS must list the same addresses as the Cloudflare Access policy.
+
+[observability]
+enabled = true

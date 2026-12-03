@@ -1,3 +1,9 @@
 _dev/out/
 node_modules/
 .DS_Store
+# Online admin (_dev/admin-cloud): dependencies, local wrangler state, local secrets and files made by scripts/prepare.mjs
+_dev/admin-cloud/node_modules/
+.wrangler/
+_dev/admin-cloud/.dev.vars
+_dev/admin-cloud/public/
+_dev/admin-cloud/src/generated/

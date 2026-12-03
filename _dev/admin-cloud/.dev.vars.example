@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `npm run dev` on your own computer. .dev.vars is never committed.
+# Careful: with a real GitHub key, saves in `npm run dev` become real commits on the live site.
+DEV_BYPASS_AUTH=1
+DEV_EMAIL=you@example.com
+GITHUB_TOKEN=github_pat_your_key_here

@@ -1,0 +1,78 @@
+# Safety net for the website pages. Whenever the content, photos or page generator change on main (from the
+# online admin, the local admin or an edit on GitHub), rebuild every page with the repo's own render.mjs and
+# commit the pages if they differ. This keeps the live site right even if the online admin is running an older
+# copy of render.mjs. Needs: Settings > Actions > General > Workflow permissions > "Read and write permissions".
+name: Rebuild pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '_dev/tools/**'
+      - '_dev/src/**'
+      - '_dev/data/**'
+      - 'images/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: rebuild-pages
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild the pages and commit them if they changed
+        id: rebuild
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            node _dev/tools/build.mjs
+            mapfile -t generated < <(node --input-type=module -e "import { GENERATED } from './_dev/tools/render.mjs'; console.log(GENERATED.join('\n'))")
+            for p in "${generated[@]}"; do
+              if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" > /dev/null 2>&1; then git add -A -- "$p"; fi
+            done
+            if git diff --cached --quiet; then
+              echo "The pages are already up to date."
+              echo "committed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit -m "Rebuild pages [skip ci]"
+            if git push origin HEAD:main; then
+              echo "committed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "main moved while the pages were being rebuilt; starting again from the newest version."
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          echo "::error::Could not push the rebuilt pages after 3 tries."
+          exit 1
+
+      # Pushes made with the workflow's own token don't start a Pages build, so ask for one.
+      - name: Ask GitHub Pages to publish the rebuilt pages
+        if: steps.rebuild.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$REPO/pages/builds"

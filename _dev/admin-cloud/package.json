@@ -1,0 +1,16 @@
+{
+  "name": "dhinfratech-admin",
+  "private": true,
+  "description": "Online admin for the Dream Heights website: a Cloudflare Worker that saves changes as commits to GitHub.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node scripts/prepare.mjs && node --test \"test/*.test.mjs\"",
+    "test:ui": "node scripts/prepare.mjs && node test/ui-e2e.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.163.0"
+  },
+  "engines": { "node": ">=22.12" }
+}

@@ -343,3 +343,14 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .stats div { display: grid; gap: 2px; }
 .stats b { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
 .stats span { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+
+/* Online admin (_dev/admin-cloud): who is signed in, and the link to the saved change */
+html[data-mode="cloud"] .local-tag, html[data-mode="cloud"] .preview-btn:not([data-ready]) { visibility: hidden; }
+.who { display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: .88rem; color: var(--muted); }
+.who-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 26ch; }
+.who-out { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+@media (max-width: 960px) { .who-email { max-width: 16ch; } }
+@media (max-width: 760px) { .who-email { display: none; } }
+.toast a { display: inline-block; margin-top: 4px; color: var(--gold-hi); font-size: .85rem; font-weight: 600; text-underline-offset: 3px; }
+[data-history-list] { max-height: none; }
+[data-history-list] .what a { color: inherit; text-underline-offset: 3px; }
