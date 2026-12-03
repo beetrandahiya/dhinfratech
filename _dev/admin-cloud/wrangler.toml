@@ -23,8 +23,8 @@ GITHUB_BRANCH = "main"
 GITHUB_API_BASE = "https://api.github.com"
 LIVE_URL = "https://www.dhinfratech.in"
 # From Cloudflare Zero Trust (SETUP.md, step 4). The admin refuses every request until these are filled in.
-TEAM_DOMAIN = "YOUR-TEAM.cloudflareaccess.com"
-ACCESS_AUD = "PASTE-THE-AUD-TAG-HERE"
+TEAM_DOMAIN = "young-hall-3c92.cloudflareaccess.com"
+ACCESS_AUD = "1369e099de2a9d281840819c8cd7e6508d8289c97f93cffbd633d42f110e1bcc"
 # Two secrets, never written here because this repo is public:
 #   npx wrangler secret put GITHUB_TOKEN
 #   npx wrangler secret put ALLOWED_EMAILS     e.g.  you@gmail.com=Prakrisht,brother@gmail.com=Deepak
