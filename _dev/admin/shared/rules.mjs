@@ -132,9 +132,12 @@ export function photoSizes(w, h, keys) {
   if (got.join() !== sizes.join()) fail(400, `Expected versions ${sizes.join(', ')} px wide, but got ${got.join(', ') || 'none'}.`, { fix: RELOAD });
   return sizes;
 }
+// Every browser can make WebP pictures in the admin page (Safari with the built-in encoder in vendor/), so a picture
+// that isn't WebP means the page is out of date or something went wrong on the way.
+export const NOT_WEBP_FIX = 'Reload the admin page (press F5) and add the picture again. If it keeps happening, try another browser, like Google Chrome.';
 // d: the WebP picture's real size ({ w, h }), or null if it isn't a WebP picture.
 export function checkVariant(s, w, h, d) {
-  if (!d) fail(400, 'A processed photo arrived but is not a WebP picture.', { fix: 'Use Google Chrome or Microsoft Edge. Other browsers may not be able to make WebP pictures.' });
+  if (!d) fail(400, 'A processed photo arrived but is not a WebP picture.', { fix: NOT_WEBP_FIX });
   if (d.w !== s || Math.abs(d.h - Math.round((h * s) / w)) > 2 || (s === w && d.h !== h)) fail(400, `A processed photo is ${d.w}×${d.h}, which doesn't match the expected ${s} px width.`, { fix: RELOAD });
 }
 // d: the share image's real size, or null if it isn't a JPEG.
@@ -143,7 +146,7 @@ export function checkOg(d) {
   if (d.w !== OG.w || d.h !== OG.h) fail(400, `The share image is ${d.w}×${d.h}; it must be ${OG.w}×${OG.h}.`, { fix: RELOAD });
 }
 export function checkLogo(d) {
-  if (!d) fail(400, 'The processed logo is not a WebP picture.', { fix: 'Use Google Chrome or Microsoft Edge.' });
+  if (!d) fail(400, 'The processed logo is not a WebP picture.', { fix: NOT_WEBP_FIX });
   if (d.w > 1000 || d.h > 1000) fail(400, 'The processed logo is larger than expected.', { fix: RELOAD });
 }
 
@@ -220,6 +223,7 @@ export function makeRoomForFeatured(projects, self, n) {
 // sectionPhotos. When photos move, are renamed or deleted, keep every pointer on the same picture.
 // A pointer to a deleted photo is dropped (the page renderer then falls back to another photo).
 // Anything that isn't a photo pointer, like "placeholder:villa-pool", is left exactly as it is.
+// heroSlides is only a fallback for the page renderer now; it is kept up to date but may become empty.
 // Returns the new site settings, or null if nothing changed.
 export function remapRefs(site, oldProjects, newProjects, renamed = new Map()) {
   const oldBy = new Map(oldProjects.map((p) => [p.slug, p]));
@@ -229,13 +233,15 @@ export function remapRefs(site, oldProjects, newProjects, renamed = new Map()) {
     const ph = Array.isArray(r) ? oldBy.get(r[0])?.photos?.[r[1]] : null;
     return ph ? where.get(renamed.get(ph.file) || ph.file) || null : undefined; // undefined: wasn't pointing at a photo before
   };
-  const slides = [];
-  for (const s of site.heroSlides || []) {
-    const loc = locate(s);
-    if (loc && !slides.some(([a, b]) => a === loc[0] && b === loc[1])) slides.push(loc);
+  const next = { ...site };
+  if (Array.isArray(site.heroSlides)) {
+    const slides = [];
+    for (const s of site.heroSlides) {
+      const loc = locate(s);
+      if (loc && !slides.some(([a, b]) => a === loc[0] && b === loc[1])) slides.push(loc);
+    }
+    next.heroSlides = slides;
   }
-  if (!slides.length) fail(409, 'The home page needs at least one hero slide, and this change would remove the last one.', { fix: 'Go to Site settings, add another hero slide from a different project, save, then try this again.' });
-  const next = { ...site, heroSlides: slides };
   const follow = (r) => { const loc = locate(r); return loc === undefined ? r : loc; };
   const list = (a) => (Array.isArray(a) ? a.map(follow).filter((r) => r !== null) : a);
   if (site.hero && typeof site.hero === 'object' && !Array.isArray(site.hero)) {
@@ -250,6 +256,85 @@ export function remapRefs(site, oldProjects, newProjects, renamed = new Map()) {
   return JSON.stringify(next) === JSON.stringify(site) ? null : next;
 }
 
+/* ---------- home page photos (site.json: hero.window, hero.pills, sectionPhotos) ---------- */
+// A photo reference is "placeholder:<name>" (a stock photo listed in site.placeholders) or ["project-slug", photoIndex].
+export const SECTION_KEYS = ['industrial', 'residential', 'interiors', 'infrastructure', 'renovation', 'design', 'statement', 'interiors-tile'];
+export const HOME_LIMITS = { window: 8, pills: 3, perPill: 4 };
+const PILL_NAMES = ['Homes', 'Factories', 'Interiors'];
+export const isStockRef = (r) => typeof r === 'string' && r.startsWith('placeholder:');
+const objectOrNull = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+// Does this reference point at a photo that exists?
+export function refOk(r, projects, placeholders) {
+  if (typeof r === 'string') return isStockRef(r) && Object.hasOwn(objectOrNull(placeholders) || {}, r.slice(12));
+  if (!Array.isArray(r) || r.length !== 2) return false;
+  const [slug, i] = r;
+  if (typeof slug !== 'string' || !SLUG.test(slug) || !Number.isInteger(i) || i < 0) return false;
+  const p = projects.find((x) => x.slug === slug);
+  return !!p && Array.isArray(p.photos) && i < p.photos.length;
+}
+// Every project photo the home page points at (stock photos left out).
+export function homeRefs(site) {
+  const hero = objectOrNull(site?.hero) || {};
+  const all = [...(Array.isArray(hero.window) ? hero.window : []), ...(Array.isArray(hero.pills) ? hero.pills.flatMap((p) => (Array.isArray(p) ? p : [])) : []), ...Object.values(objectOrNull(site?.sectionPhotos) || {})];
+  return all.filter((r) => Array.isArray(r));
+}
+// The "Home page photos" part of the site settings form. Only what is sent is changed: a request without
+// `hero` or `sectionPhotos` leaves them as they are. Other keys inside hero (like _note), and section photo keys
+// this admin doesn't know about, are kept untouched. Lists may be empty: the page renderer then uses project covers.
+export function cleanHomePhotos(input, current, projects, errors) {
+  const f = objectOrNull(input) || {};
+  const placeholders = objectOrNull(current.placeholders) || {};
+  const out = {};
+  const copy = (r) => (typeof r === 'string' ? r : [r[0], r[1]]);
+  const list = (v, max, key, where) => {
+    if (!Array.isArray(v)) { errors[key] = `The photos ${where} arrived damaged. ${RELOAD}`; return []; }
+    const clean = [];
+    for (const r of v) {
+      if (!refOk(r, projects, placeholders)) { errors[key] ||= `One of the photos ${where} no longer exists. Remove it and pick again.`; continue; }
+      if (!clean.some((x) => JSON.stringify(x) === JSON.stringify(r))) clean.push(copy(r));
+    }
+    if (clean.length > max) errors[key] = `Use at most ${max} photos ${where}.`;
+    return clean;
+  };
+  if (f.hero !== undefined) {
+    const h = objectOrNull(f.hero);
+    const hero = { ...(objectOrNull(current.hero) || {}) };
+    if (!h) errors['hero.window'] = `The home page photos arrived damaged. ${RELOAD}`;
+    else {
+      if (h.window !== undefined) hero.window = list(h.window, HOME_LIMITS.window, 'hero.window', 'in the big house window');
+      if (h.pills !== undefined) {
+        if (!Array.isArray(h.pills) || h.pills.length !== HOME_LIMITS.pills) errors['hero.pills'] = `The headline needs exactly three groups of photos (${PILL_NAMES.join(', ')}). ${RELOAD}`;
+        else hero.pills = h.pills.map((p, i) => list(p, HOME_LIMITS.perPill, 'hero.pills', `for “${PILL_NAMES[i]}” in the headline`));
+      }
+    }
+    out.hero = hero;
+  }
+  if (f.sectionPhotos !== undefined) {
+    const s = objectOrNull(f.sectionPhotos);
+    if (!s) errors.sectionPhotos = `The section photos arrived damaged. ${RELOAD}`;
+    else {
+      const unknown = Object.keys(s).filter((k) => !SECTION_KEYS.includes(k));
+      if (unknown.length) errors.sectionPhotos = `The website has no photo spot called “${unknown[0].slice(0, 40)}”. ${RELOAD}`;
+      const cur = objectOrNull(current.sectionPhotos) || {};
+      const pick = (k) => {
+        const r = Object.hasOwn(s, k) ? s[k] : null;
+        if (r === null || r === undefined) return undefined; // no photo chosen: the page picks a project cover
+        if (!refOk(r, projects, placeholders)) { errors[`sectionPhotos.${k}`] = 'This photo no longer exists. Pick another one, or clear it.'; return undefined; }
+        return copy(r);
+      };
+      const next = {};
+      for (const k of Object.keys(cur)) {
+        if (!SECTION_KEYS.includes(k)) { next[k] = cur[k]; continue; }
+        const r = pick(k);
+        if (r !== undefined) next[k] = r;
+      }
+      for (const k of SECTION_KEYS) if (!Object.hasOwn(cur, k)) { const r = pick(k); if (r !== undefined) next[k] = r; }
+      out.sectionPhotos = next;
+    }
+  }
+  return out;
+}
+
 /* ---------- validating the site settings ---------- */
 const URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
 export function cleanSite(input, current, errors, year = new Date().getFullYear()) {
@@ -258,7 +343,7 @@ export function cleanSite(input, current, errors, year = new Date().getFullYear(
   const so = f.social && typeof f.social === 'object' ? f.social : {};
   const req = (key, v, msg) => { if (!v) errors[key] = msg; return v; };
   const url = (key, v, optional = true) => { const s = text(v, 500); if (!s) { if (!optional) errors[key] = 'Paste the full web address, starting with https://'; return null; } if (!URL_RE.test(s)) errors[key] = 'This should be a full web address starting with https://'; return s; };
-  const out = { ...current }; // keys the form doesn't show (hero, sectionPhotos, placeholders, …) are kept as they are
+  const out = { ...current }; // keys the form doesn't show (heroSlides, placeholders, …) are kept as they are; home page photos: cleanHomePhotos
   out.name = req('name', text(f.name, 80), 'Enter the company name.');
   out.shortName = req('shortName', text(f.shortName, 40), 'Enter a short name, for example Dream Heights.');
   out.legalName = text(f.legalName, 120);
@@ -293,19 +378,6 @@ export function cleanSite(input, current, errors, year = new Date().getFullYear(
   out.social = { ...(current.social || {}), facebook: url('social.facebook', so.facebook), instagram: url('social.instagram', so.instagram) };
   out.formEndpoint = url('formEndpoint', f.formEndpoint);
   return out;
-}
-export function cleanHeroSlides(slides, projects, errors) {
-  const list = Array.isArray(slides) ? slides : [];
-  const by = new Map(projects.map((p) => [p.slug, p]));
-  const clean = [];
-  for (const s of list) {
-    const ok = Array.isArray(s) && typeof s[0] === 'string' && Number.isInteger(s[1]) && by.get(s[0])?.photos[s[1]];
-    if (!ok) { errors.heroSlides = 'One of the hero slides points at a photo that no longer exists. Remove it and pick again.'; break; }
-    if (!clean.some(([a, b]) => a === s[0] && b === s[1])) clean.push([s[0], s[1]]);
-  }
-  if (!clean.length && !errors.heroSlides) errors.heroSlides = 'Pick at least one hero slide for the top of the home page.';
-  if (clean.length > 12) errors.heroSlides = 'Use at most 12 hero slides; the home page rotates through them.';
-  return clean;
 }
 
 /* ---------- consistency check: data vs files ---------- */
@@ -344,7 +416,7 @@ export function explainBuild(output) {
     [/reading 'size'/, 'The home page shows the largest building, so at least one project needs a built-up area in square feet.'],
     [/reading 'value'/, 'The home page shows the largest contract, so at least one project needs a contract value.'],
     [/reading 'name'/, 'Every project needs at least one type of work ticked.'],
-    [/reading 'p'\)/, 'The home page needs at least one hero slide. Add one in Site settings.'],
+    [/reading '(p|label)'\)/, 'The home page needs at least one photo: add photos to a project, or choose some in Site settings under Home page photos.'],
   ];
   const hint = hints.find(([re]) => re.test(output));
   return `${hint ? hint[1] + ' ' : ''}The page generator stopped with: ${line.trim()}`;

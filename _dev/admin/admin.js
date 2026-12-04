@@ -39,6 +39,8 @@
     grip: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
     alert: '<circle cx="12" cy="12" r="10"/><path d="M12 7v6"/><path d="M12 17h.01"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+    chevUp: '<path d="m18 15-6-6-6 6"/>',
+    chevDown: '<path d="m6 9 6 6 6-6"/>',
   };
   const ic = (k) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
   const ring = (k = 'up') => `<span class="ring">${ic(k)}</span>`;
@@ -246,36 +248,36 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
     });
     return heicLoading;
   }
-  async function decodeImage(file, progress = () => {}) {
-    try {
-      return await createImageBitmap(file, { imageOrientation: 'from-image' });
-    } catch {
-      if (!isHeic(file)) throw new Error(`“${file.name}” couldn't be opened. It may be damaged, or a kind of file this browser can't read. Save it as a JPEG and try again.`);
-    }
+  async function heicToJpeg(file, progress) {
     progress('Converting the iPhone photo (HEIC)…', 10);
     let lib;
     try { lib = await loadHeic2any(); } catch {
       throw new Error(`“${file.name}” is an iPhone photo (HEIC). The converter for these couldn't be downloaded; it needs an internet connection. Or set the iPhone to save JPEGs: Settings → Camera → Formats → Most Compatible.`);
     }
-    let out;
-    try { out = await lib({ blob: file, toType: 'image/jpeg', quality: 0.92 }); } catch {
+    try { const out = await lib({ blob: file, toType: 'image/jpeg', quality: 0.92 }); return Array.isArray(out) ? out[0] : out; } catch {
       throw new Error(`“${file.name}” looks like an iPhone photo (HEIC) but couldn't be converted. Try sending it to yourself as a JPEG, or export it from the Photos app.`);
     }
-    return createImageBitmap(Array.isArray(out) ? out[0] : out, { imageOrientation: 'from-image' });
   }
+  // iPhones and iPads refuse canvases (and decoded pictures) bigger than about 16.7 million pixels, and a 48 MP
+  // iPhone photo is 8064×6048. So a full-size photo is never drawn: it is decoded straight to the size needed, or
+  // shrunk in steps from an <img>, and no canvas is ever bigger than this.
+  const MAX_CANVAS = 16000000;
   function makeCanvas(w, h) {
+    if (w * h > MAX_CANVAS) throw new Error(`This picture is too big for the browser to work on (${w}×${h}). Use a smaller copy.`);
     if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     return c;
   }
   // High-quality downscale: halve in steps until within 2x of the target, then one final smooth draw.
+  // The first step is made smaller still if half the size would be over MAX_CANVAS (photos above 64 MP).
   function resample(src, sx, sy, sw, sh, tw, th, background) {
     let cur = src;
     let box = [sx, sy, sw, sh];
     while (box[2] > tw * 2 && box[3] > th * 2) {
-      const nw = Math.round(box[2] / 2);
-      const nh = Math.round(box[3] / 2);
+      let nw = Math.round(box[2] / 2);
+      let nh = Math.round(box[3] / 2);
+      while (nw * nh > MAX_CANVAS && nw > tw * 2 && nh > th * 2) { nw = Math.round(nw / 2); nh = Math.round(nh / 2); }
       const c = makeCanvas(nw, nh);
       const x = c.getContext('2d');
       x.imageSmoothingEnabled = true;
@@ -292,13 +294,106 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
     x.drawImage(cur, ...box, 0, 0, tw, th);
     return out;
   }
+  // The picture as an <img> (not drawn yet): its size, the right way up, without decoding every pixel.
+  function loadImg(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => (img.naturalWidth && img.naturalHeight ? resolve({ img, url, W: img.naturalWidth, H: img.naturalHeight }) : (URL.revokeObjectURL(url), reject(new Error('empty picture'))));
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable picture')); };
+      img.src = url;
+    });
+  }
+  // Can createImageBitmap shrink while decoding (resizeWidth / resizeHeight)? Browsers that don't know the options
+  // ignore them, so try it on a tiny picture.
+  let resizeCheck = null;
+  const resizeOnDecode = () => (resizeCheck ||= (async () => {
+    try {
+      const b = await createImageBitmap(new ImageData(8, 8), { resizeWidth: 2, resizeHeight: 3, resizeQuality: 'high' });
+      const ok = b.width === 2 && b.height === 3;
+      b.close();
+      return ok;
+    } catch { return false; }
+  })());
+  // Opens a photo the right way up (EXIF) at the size size(W, H) returns, where W × H is the original's size.
+  // Returns { image, W, H, w, h, close }: image (an ImageBitmap or a canvas) is exactly w × h.
+  async function openPhoto(file, size, progress = () => {}) {
+    let src = file;
+    let info;
+    try { info = await loadImg(file); } catch {
+      if (!isHeic(file)) throw new Error(`“${file.name}” couldn't be opened. It may be damaged, or a kind of file this browser can't read. Save it as a JPEG and try again.`);
+      src = await heicToJpeg(file, progress);
+      try { info = await loadImg(src); } catch { throw new Error(`“${file.name}” looks like an iPhone photo (HEIC) but couldn't be converted. Try sending it to yourself as a JPEG, or export it from the Photos app.`); }
+    }
+    try {
+      const { W, H } = info;
+      const [w, h] = size(W, H);
+      const orient = { imageOrientation: 'from-image' };
+      let image = null;
+      try {
+        if (w === W && h === H) image = await createImageBitmap(src, orient);
+        else if (await resizeOnDecode()) image = await createImageBitmap(src, { ...orient, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+        else if (W * H <= MAX_CANVAS) {
+          const full = await createImageBitmap(src, orient);
+          try { if (full.width === W && full.height === H) image = resample(full, 0, 0, W, H, w, h); } finally { full.close(); }
+        }
+        if (image && (image.width !== w || image.height !== h)) { image.close?.(); image = null; }
+      } catch { image?.close?.(); image = null; }
+      // Otherwise (an older browser, or a photo too big to decode whole): shrink it in steps from the <img>.
+      if (!image) image = resample(info.img, 0, 0, W, H, w, h);
+      return { image, W, H, w, h, close: () => image.close?.() };
+    } finally { URL.revokeObjectURL(info.url); }
+  }
+  // The picture on a canvas (an ImageBitmap is drawn onto one and closed).
+  function toCanvas(image) {
+    if (typeof image.getContext === 'function') return image;
+    const c = makeCanvas(image.width, image.height);
+    c.getContext('2d').drawImage(image, 0, 0);
+    image.close?.();
+    return c;
+  }
+
+  // Can the browser's canvas make WebP pictures? Safari (so every browser on iPhone and iPad) can't. There the page
+  // uses its own WebP encoder instead: @jsquash/webp 1.5.0 (libwebp built for WebAssembly, Apache-2.0), kept in
+  // vendor/jsquash-webp exactly as published on npm and loaded only when needed. It is slower, so progress is shown.
+  let webpCanvas = null;
+  const canvasWebp = () => (webpCanvas ??= (() => { try { const c = document.createElement('canvas'); c.width = c.height = 2; return c.toDataURL('image/webp').startsWith('data:image/webp'); } catch { return false; } })());
+  const VENDOR = '/admin/vendor/jsquash-webp/';
+  // The WebAssembly SIMD check from wasm-feature-detect (Apache-2.0), as @jsquash/webp uses it to pick the faster build.
+  const SIMD_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+  let wasmEncoder = null;
+  function loadWebpEncoder() {
+    wasmEncoder ||= (async () => {
+      let simd = false;
+      try { simd = WebAssembly.validate(new Uint8Array(SIMD_PROBE)); } catch { /* no SIMD */ }
+      const [meta, utils, codec] = await Promise.all([import(`${VENDOR}meta.js`), import(`${VENDOR}utils.js`), import(`${VENDOR}codec/enc/webp_enc${simd ? '_simd' : ''}.js`)]);
+      return { module: await utils.initEmscriptenModule(codec.default), options: meta.defaultOptions };
+    })();
+    wasmEncoder.catch(() => { wasmEncoder = null; }); // try again next time
+    return wasmEncoder;
+  }
+  async function encodeWebpWasm(canvas, quality) {
+    let enc;
+    try { enc = await loadWebpEncoder(); } catch {
+      throw Object.assign(new Error("This browser makes WebP pictures with the admin's own encoder, and it couldn't be loaded."), { fix: cloud() ? 'Check the internet connection, then reload the page (press F5) and try again.' : 'Reload the page (press F5) and try again. If that doesn\'t help, restart the admin (npm run admin).' });
+    }
+    const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const out = enc.module.encode(data, width, height, { ...enc.options, quality: Math.round(quality * 100) });
+    if (!out) throw new Error('The picture could not be saved.');
+    return new Blob([out], { type: 'image/webp' });
+  }
   async function encode(canvas, type, quality) {
+    const webp = type === 'image/webp';
+    if (webp && !canvasWebp()) return encodeWebpWasm(canvas, quality);
     const blob = canvas.convertToBlob
       ? await canvas.convertToBlob({ type, quality })
       : await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be saved.'))), type, quality));
-    if (blob.type !== type) throw new Error(type === 'image/webp' ? "This browser can't make WebP pictures. Please use Google Chrome or Microsoft Edge." : 'This browser could not save the picture.');
-    return blob;
+    if (blob.type === type) return blob;
+    if (webp) return encodeWebpWasm(canvas, quality); // this canvas made something else after all
+    throw new Error('This browser could not save the picture.');
   }
+  const breathe = () => new Promise((r) => setTimeout(r, 30)); // lets the page show progress before slow work
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   // 1200×630 share image (WhatsApp / Facebook preview): centre crop of the cover photo.
   function makeOg(src) {
@@ -319,41 +414,47 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
   async function processPhoto(file, progress) {
     if (!looksLikeImage(file)) throw new Error(`“${file.name}” is not a photo, so it was skipped.`);
     if (file.size > 100 * 1024 * 1024) throw new Error(`“${file.name}” is over 100 MB, which is too big. Use a smaller copy.`);
+    const slow = !canvasWebp();
+    if (slow) loadWebpEncoder().catch(() => { /* explained when it is needed */ });
     progress('Opening the photo…', 6);
-    const bitmap = await decodeImage(file, progress);
-    try {
-      const W = bitmap.width;
-      const H = bitmap.height;
+    const photo = await openPhoto(file, (W, H) => {
       if (W < 16 || H < 16) throw new Error(`“${file.name}” is too small (${W}×${H}).`);
       if (W > 20000 || H > 20000) throw new Error(`“${file.name}” is unusually large (${W}×${H}). Use a smaller copy.`);
-      const sizes = sizesFor(W);
+      const w = Math.min(W, MAX_W);
+      const h = Math.max(1, Math.round((H * w) / W));
+      if (h > 10000) throw new Error(`“${file.name}” is very tall and narrow (${W}×${H}). Crop it a little and try again.`);
+      return [w, h];
+    }, progress);
+    try {
+      const { W, H, w: top, h: topH } = photo;
+      const sizes = sizesFor(top);
       const files = {};
-      let src = bitmap;
-      let sw = W;
-      let sh = H;
+      let src = toCanvas(photo.image);
+      photo.image = src;
       const largestFirst = [...sizes].reverse();
       for (let k = 0; k < largestFirst.length; k++) {
         const s = largestFirst[k];
-        const h = Math.max(1, Math.round((H * s) / W));
-        progress(`Making the ${s} px version…`, 15 + Math.round((65 * k) / largestFirst.length));
-        const canvas = resample(src, 0, 0, sw, sh, s, h);
+        const h = s === top ? topH : Math.max(1, Math.round((H * s) / W));
+        progress(slow ? `Making the ${s} px version (this browser takes a few seconds)…` : `Making the ${s} px version…`, 15 + Math.round((65 * k) / largestFirst.length));
+        if (slow) await breathe();
+        const canvas = s === top ? src : resample(src, 0, 0, src.width, src.height, s, h); // each smaller size is made from the one above it
         files[s] = await b64(await encode(canvas, 'image/webp', s === 480 ? 0.7 : 0.74));
-        src = canvas; sw = s; sh = h; // each smaller size is made from the one above it
+        src = canvas;
       }
-      const top = sizes[sizes.length - 1];
-      return { bitmap, w: top, h: Math.round((H * top) / W), files };
-    } catch (e) { bitmap.close(); throw e; }
+      return { image: photo.image, w: top, h: topH, files, close: () => photo.close() };
+    } catch (e) { photo.close(); throw e; }
   }
 
-  /* ---------- drag to reorder (photo grid and hero slides) ---------- */
-  function sortable(list, onMove) {
+  /* ---------- drag to reorder (photo grid and home page photos) ---------- */
+  // axis 'x': items side by side (drop on the left or right half); 'y': a list (top or bottom half).
+  function sortable(list, onMove, axis = 'x') {
     let from = null;
     const clear = () => $$('.drop-before, .drop-after, .dragging', list).forEach((x) => x.classList.remove('drop-before', 'drop-after', 'dragging'));
     const target = (e) => {
       const li = e.target.closest?.('li[data-i]');
       if (!li || !list.contains(li)) return null;
       const r = li.getBoundingClientRect();
-      return { li, after: e.clientX > r.left + r.width / 2 };
+      return { li, after: axis === 'y' ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2 };
     };
     list.addEventListener('dragstart', (e) => {
       const li = e.target.closest?.('[draggable="true"]')?.closest('li[data-i]');
@@ -589,11 +690,8 @@ ${isNew ? `<section class="card"><div class="section-head"><div><span class="tag
       e.target.value = '';
       if (!f) return;
       try {
-        const bmp = await decodeImage(f);
-        const scale = Math.min(1, 320 / bmp.width, 320 / bmp.height);
-        const canvas = resample(bmp, 0, 0, bmp.width, bmp.height, Math.max(1, Math.round(bmp.width * scale)), Math.max(1, Math.round(bmp.height * scale)));
-        bmp.close();
-        const data = await b64(await encode(canvas, 'image/webp', 0.86));
+        const logo = await openPhoto(f, (W, H) => { const k = Math.min(1, 320 / W, 320 / H); return [Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))]; });
+        const data = await b64(await encode(toCanvas(logo.image), 'image/webp', 0.86));
         let name = slugify(el.client.value || f.name.replace(/\.[^.]+$/, '')) || 'client-logo';
         for (let k = 2; S.logos.includes(`images/clients/${name}.webp`); k++) name = `${name.replace(/-\d+$/, '')}-${k}`;
         const r = await api('/api/logos/upload', cloud() ? { name, blob: await uploadBlob('logo', data) } : { name, data });
@@ -719,17 +817,17 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
       else if (lastError) { elx.className = 'save-state bad'; elx.textContent = 'The last change was not saved'; }
       else { elx.className = 'save-state'; elx.innerHTML = `${ic('check')} All photo changes saved`; }
     }
-    function heroFiles() {
-      return new Set((S.site.heroSlides || []).map(([s, i]) => bySlug(s)?.photos[i]?.file).filter(Boolean));
+    function homeFiles() {
+      return new Set(homeRefsOf(S.site).map(([s, i]) => bySlug(s)?.photos[i]?.file).filter(Boolean));
     }
     function draw() {
-      const hero = heroFiles();
+      const hero = homeFiles();
       $('[data-count]', root).textContent = `(${local.length})`;
       grid.innerHTML = local.length ? local.map((ph, i) => {
         const isCover = ph.file === coverFile;
         return `<li class="ptile${isCover ? ' is-cover' : ''}" data-i="${i}" data-file="${esc(ph.file)}">
 <div class="pimg" draggable="true" title="Drag to move"><img src="${thumbSrc(ph)}" alt="" width="320" height="240"><span class="pos">${i + 1}</span>
-<span class="badges">${isCover ? `<span class="badge badge--cover">Cover</span>` : ''}${hero.has(ph.file) ? '<span class="badge badge--hero">Home hero</span>' : ''}${fixedIdx.has(i) ? '<span class="badge" title="Used in a fixed spot on the home or services page">Fixed spot</span>' : ''}</span>
+<span class="badges">${isCover ? `<span class="badge badge--cover">Cover</span>` : ''}${hero.has(ph.file) ? '<span class="badge badge--hero" title="Chosen in Site settings, under Home page photos">Home page</span>' : ''}${fixedIdx.has(i) ? '<span class="badge" title="Used in a fixed spot on the home or services page">Fixed spot</span>' : ''}</span>
 <span class="dims">${ph.w}×${ph.h}</span><span class="grip" aria-hidden="true">${ic('grip')}</span></div>
 <div class="pbody">
 <input type="text" data-cap value="${esc(ph.caption)}" placeholder="Add a caption, e.g. Slab before the pour" aria-label="Caption for photo ${i + 1}" maxlength="200" class="${ph.caption ? '' : 'missing'}">
@@ -832,7 +930,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
       let batchOg;
       for (let k = 0; k < files.length; k++) {
         const row = rows[k];
-        $('[data-qsum]', root).textContent = `Photo ${k + 1} of ${files.length}…`;
+        $('[data-qsum]', root).textContent = `Photo ${k + 1} of ${files.length}…${canvasWebp() ? '' : ' This browser makes the pictures more slowly, so each photo takes a few seconds.'}`;
         let done = null;
         try {
           done = await processPhoto(files[k], row.set);
@@ -840,7 +938,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
             row.set('Uploading…', 86);
             const item = { w: done.w, h: done.h, files: {} };
             for (const [s, data] of Object.entries(done.files)) item.files[s] = await uploadBlob('photo', data);
-            if (!proj().photos.length && !batchOg) batchOg = await uploadBlob('og', await b64(await makeOg(done.bitmap)));
+            if (!proj().photos.length && !batchOg) batchOg = await uploadBlob('og', await b64(await makeOg(done.image)));
             batch.push({ item, row, label: `Added (${done.w}×${done.h}, ${sizesFor(done.w).join(' / ')} px)` });
             row.set('Uploaded. Saving with the others…', 95);
             continue;
@@ -848,7 +946,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
           row.set('Saving into the website folder…', 88);
           await enqueue(async () => {
             const first = proj().photos.length === 0;
-            const og = first ? await b64(await makeOg(done.bitmap)) : undefined;
+            const og = first ? await b64(await makeOg(done.image)) : undefined;
             const r = await api('/api/photos/upload', { slug, caption: '', stage, w: done.w, h: done.h, files: done.files, og });
             absorb(r);
             local.push({ ...r.photo });
@@ -860,7 +958,7 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
         } catch (e) {
           row.fail(`${e.message}${e.fix ? ' ' + e.fix : ''}`);
           bad++;
-        } finally { done?.bitmap.close(); }
+        } finally { done?.close(); }
       }
       let saved = null;
       if (batch.length) {

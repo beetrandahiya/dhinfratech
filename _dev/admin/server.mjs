@@ -14,10 +14,12 @@ import { execFile, spawn } from 'node:child_process';
 import {
   STAGES, DATA_FILES, PROJECT_KEYS, UserError, fail, RELOAD, needSlug, checkRepoPath, photoBase, coverOf, setCover,
   nextPhotoNumber as nextNumber, renamedPhotos, toJSON, versionsOf, webpSize, jpegSize, photoSizes, checkVariant, checkOg, checkLogo,
-  text, cleanProject as cleanProjectRules, makeRoomForFeatured, remapRefs, cleanSite, cleanHeroSlides, findProblems, logosFrom, fixedRefsFrom, explainBuild,
+  text, cleanProject as cleanProjectRules, makeRoomForFeatured, remapRefs, cleanSite, cleanHomePhotos, homeRefs, findProblems, logosFrom, fixedRefsFrom, explainBuild,
 } from './shared/rules.mjs';
 
 const ADMIN = path.dirname(fileURLToPath(import.meta.url));
+// Third-party files the admin page loads itself (the WebP encoder for Safari), served at /admin/vendor/.
+const VENDOR = path.join(ADMIN, 'vendor');
 const REPO = path.resolve(ADMIN, '..', '..');
 const FILES = {
   projects: path.join(REPO, DATA_FILES.projects),
@@ -313,7 +315,7 @@ async function deletePhoto(body) {
   }
   const next = projects.map((x) => (x === p ? { ...x, photos: rest } : x));
   const newSite = remapRefs(site, projects, next);
-  if (newSite && newSite.heroSlides.length < site.heroSlides.length) notes.push('It was also a home-page hero slide, so that slide was removed.');
+  if (newSite && homeRefs(newSite).length < homeRefs(site).length) notes.push('It was also one of the home page photos, so that spot now shows another photo.');
   const output = await commit({ projects: next, site: newSite }, {
     undo,
     after: () => { files.forEach((f) => fs.rmSync(f, { force: true })); if (!rest.length) fs.rmSync(ogPath(slug), { force: true }); },
@@ -325,8 +327,7 @@ async function saveSite(body) {
   const projects = loadProjects();
   const current = loadSite();
   const errors = {};
-  const site = cleanSite(body.site, current, errors);
-  site.heroSlides = cleanHeroSlides(body.site?.heroSlides, projects, errors);
+  const site = Object.assign(cleanSite(body.site, current, errors), cleanHomePhotos(body.site, current, projects, errors));
   if (Object.keys(errors).length) fail(400, 'Some settings need fixing before they can be saved. They are marked in red.', { fields: errors });
   const output = await commit({ site });
   return { ok: true, notes: [], output };
@@ -459,8 +460,9 @@ const ROUTES = {
 };
 const CHANGES_DATA = new Set(['POST /api/projects/save', 'POST /api/projects/delete', 'POST /api/photos/upload', 'POST /api/photos/arrange', 'POST /api/photos/delete', 'POST /api/site/save', 'POST /api/logos/upload']);
 const HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
-const ADMIN_CSP = "default-src 'self'; img-src 'self' blob: data:; script-src 'self' https://cdn.jsdelivr.net blob: 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+// 'wasm-unsafe-eval' lets the page compile the WebP encoder in vendor/ (used where the browser can't make WebP, like Safari).
+const ADMIN_CSP = "default-src 'self'; img-src 'self' blob: data:; script-src 'self' https://cdn.jsdelivr.net blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.md': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 // The admin UI lives at /admin/. Everything else is a read-only preview of the generated site (never _dev or .git).
 const ADMIN_FILES = { '/admin/': 'index.html', '/admin/index.html': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js' };
 const SITE_TOP = new Set(['index.html', '404.html', 'projects', 'gallery', 'services', 'about', 'contact', 'css', 'js', 'images', 'fonts', 'favicon.ico', 'sitemap.xml', 'robots.txt', 'gallery.html', 'projects.html', 'services.html']);
@@ -528,10 +530,27 @@ function serveFile(req, res, abs, status = 200, admin = false) {
     fs.createReadStream(abs).on('error', () => res.destroy()).pipe(res);
   });
 }
+// Files in _dev/admin/vendor only: no hidden files, nothing outside the folder (links included).
+function serveVendor(req, res, relPath) {
+  let decoded;
+  try { decoded = decodeURIComponent(relPath); } catch { return sendText(res, 400, 'Bad address'); }
+  const parts = decoded.split('/');
+  if (!decoded || decoded.includes('\0') || decoded.includes('\\') || parts.some((s) => !s || s === '..' || s.startsWith('.'))) return sendText(res, 403, 'Not allowed');
+  const abs = path.resolve(VENDOR, ...parts);
+  if (!isInside(VENDOR, abs)) return sendText(res, 403, 'Not allowed');
+  fs.realpath(abs, (err, real) => {
+    if (err) return sendText(res, 404, 'Not found');
+    let base;
+    try { base = fs.realpathSync(VENDOR); } catch { return sendText(res, 404, 'Not found'); }
+    if (!isInside(base, real)) return sendText(res, 403, 'Not allowed');
+    serveFile(req, res, real, 200, true);
+  });
+}
 function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method not allowed');
   if (pathname === '/admin') { res.writeHead(302, { ...HEADERS, Location: '/admin/' }); return res.end(); }
   if (ADMIN_FILES[pathname]) return serveFile(req, res, path.join(ADMIN, ADMIN_FILES[pathname]), 200, true);
+  if (pathname.startsWith('/admin/vendor/')) return serveVendor(req, res, pathname.slice('/admin/vendor/'.length));
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch { return sendText(res, 400, 'Bad address'); }
   const parts = decoded.split('/').filter(Boolean);
@@ -589,7 +608,7 @@ function listen(port, triesLeft) {
     server.off('error', onError);
     server.on('error', (e) => console.error('[admin] server error:', e.message));
     const url = `http://127.0.0.1:${port}/admin/`;
-    console.log(`\n  Dream Heights admin is running${DRY_RUN ? ' (practice mode: Publish will not send anything)' : ''}.\n\n  Open:  ${url}\n\n  Only this computer can open it. Use Chrome or Edge. Press Ctrl+C here to stop.\n`);
+    console.log(`\n  Dream Heights admin is running${DRY_RUN ? ' (practice mode: Publish will not send anything)' : ''}.\n\n  Open:  ${url}\n\n  Only this computer can open it. Press Ctrl+C here to stop.\n`);
     if (!NO_OPEN) openBrowser(url);
   };
   server.once('error', onError);

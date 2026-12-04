@@ -2,7 +2,7 @@
 // The rules, checks and messages are the local admin's, from _dev/admin/shared/rules.mjs.
 import {
   STAGES, PROJECT_KEYS, fail, RELOAD, needSlug, checkRepoPath, photoBase, ogFile, coverOf, setCover, nextPhotoNumber, renamedPhotos,
-  photoSizes, checkVariant, checkOg, checkLogo, text, cleanProject, makeRoomForFeatured, remapRefs, cleanSite, cleanHeroSlides, versionOf,
+  photoSizes, checkVariant, checkOg, checkLogo, text, cleanProject, makeRoomForFeatured, remapRefs, cleanSite, cleanHomePhotos, homeRefs, versionOf,
 } from '../../admin/shared/rules.mjs';
 
 const CHANGED_ELSEWHERE = 'Copy anything you typed that you want to keep. Then reload the page (press F5) to see the other changes, and make yours again.';
@@ -165,15 +165,14 @@ export async function deletePhoto(st, body, tickets) {
   if (!rest.length) remove.add(ogFile(slug));
   const next = st.projects.map((x) => (x === p ? { ...x, photos: rest } : x));
   const newSite = remapRefs(st.site, st.projects, next);
-  if (newSite && newSite.heroSlides.length < (st.site.heroSlides || []).length) notes.push('It was also a home-page hero slide, so that slide was removed.');
+  if (newSite && homeRefs(newSite).length < homeRefs(st.site).length) notes.push('It was also one of the home page photos, so that spot now shows another photo.');
   return { projects: next, site: newSite, add, remove, message: `delete a photo from ${p.title}`, notes };
 }
 
 export async function saveSite(st, body) {
   if (body.base && body.base !== versionOf(st.site)) fail(409, 'Someone else changed the site settings while you were editing them, so your changes were not saved.', { fix: CHANGED_ELSEWHERE });
   const errors = {};
-  const site = cleanSite(body.site, st.site, errors);
-  site.heroSlides = cleanHeroSlides(body.site?.heroSlides, st.projects, errors);
+  const site = Object.assign(cleanSite(body.site, st.site, errors), cleanHomePhotos(body.site, st.site, st.projects, errors));
   if (Object.keys(errors).length) fail(400, 'Some settings need fixing before they can be saved. They are marked in red.', { fields: errors });
   return { site, message: 'update site settings', notes: [] };
 }

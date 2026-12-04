@@ -1,6 +1,6 @@
 // The online admin Worker: the admin page (static files in ./public, served by Cloudflare before this code runs),
 // the JSON API under /api/, and photo previews under /images/ read straight from the GitHub repo.
-import { UserError, fail, RELOAD, MAX_W, MAX_IMAGE_BYTES, checkRepoPath, sniffImage, checkOg, checkLogo } from '../../admin/shared/rules.mjs';
+import { UserError, fail, RELOAD, MAX_W, MAX_IMAGE_BYTES, NOT_WEBP_FIX, checkRepoPath, sniffImage, checkOg, checkLogo } from '../../admin/shared/rules.mjs';
 import { verifyAccess, AuthError } from './access.mjs';
 import { GitHub } from './github.mjs';
 import { loadState, commitChange, snapshotOf, fixedRefs, rendererCurrent } from './repo.mjs';
@@ -68,7 +68,7 @@ async function uploadBlob(body, { gh, tickets }) {
   const d = sniffImage(bytes);
   if (!d) fail(415, 'That file is not a WebP, JPEG or PNG picture.', { fix: 'Save it as a JPEG and try again.' });
   if (kind === 'photo') {
-    if (d.type !== 'image/webp') fail(400, 'A processed photo arrived but is not a WebP picture.', { fix: 'Use Google Chrome or Microsoft Edge. Other browsers may not be able to make WebP pictures.' });
+    if (d.type !== 'image/webp') fail(400, 'A processed photo arrived but is not a WebP picture.', { fix: NOT_WEBP_FIX });
     if (d.w < 16 || d.h < 16 || d.w > MAX_W || d.h > 10000) fail(400, `The processed photo has an unexpected size (${d.w}×${d.h}).`, { fix: RELOAD });
   }
   if (kind === 'og') checkOg(d.type === 'image/jpeg' ? d : null);
