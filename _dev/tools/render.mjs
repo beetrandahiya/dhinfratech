@@ -8,6 +8,7 @@ export const GENERATED = ['index.html', '404.html', '404', 'projects', 'gallery'
  */
 export function render({ site, projects, siteCss, siteJs, fontUrl, preview = false, year = new Date().getFullYear() }) {
   const PREVIEW = preview;
+  const GAPS = preview; // placeholder boxes and "to be added" lines appear only in the preview build
   const files = {};
   projects = JSON.parse(JSON.stringify(projects));
   const WEIGHTS = [400, 500, 600];
@@ -98,6 +99,7 @@ const BIG_ARROW = '<svg class="arrow" viewBox="0 0 100 100" aria-hidden="true"><
 
 const waLink = (text = 'Hello, I would like to discuss a construction project.') => `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
 const tel = `tel:${site.phone}`;
+const phoneTxt = esc(site.phoneDisplay).replace(/ /g, '&nbsp;');
 const fullAddress = () => { const a = site.address; return `${a.line1}, ${a.line2}, ${a.district}, ${a.region} ${a.postalCode}`; };
 
 /* ---------- shared header, footer, page shell ---------- */
@@ -110,19 +112,19 @@ ${brand()}
 <nav class="nav" aria-label="Main">${NAV.map(([p, l]) => `<a href="${link(p)}"${current === p ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 ${ongoing.length ? `<a class="tag tag--live header-status" href="${link('projects/')}?status=ongoing">${ongoing.length} sites live</a>` : ''}
 <a class="btn btn--gold btn--sm header-cta" href="${link('contact/')}#enquiry">Get an estimate ${ring()}</a>
-<a class="call-btn" href="${tel}" aria-label="Call ${esc(site.phoneDisplay)}">${ic('phone')}</a>
+<a class="call-btn" href="${tel}" aria-label="Call&nbsp;${phoneTxt}">${ic('phone')}</a>
 <button class="menu-btn" type="button" data-menu-open aria-controls="menu" aria-expanded="false" aria-label="Open menu">${ic('menu')}</button>
 <span class="scroll-line" aria-hidden="true"></span>
 </div></header>
 <div class="menu" id="menu" hidden role="dialog" aria-modal="true" aria-label="Menu">
 <div class="header-bar">${brand()}<button class="menu-btn" type="button" data-menu-close aria-label="Close menu">${ic('x')}</button></div>
 <nav aria-label="Mobile">${[['', 'Home'], ...NAV].map(([p, l]) => `<a href="${link(p)}"${current === p ? ' aria-current="page"' : ''}>${l}${ic('up')}</a>`).join('')}</nav>
-<div class="menu-foot"><a class="btn btn--gold" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--ink" href="${tel}">Call ${esc(site.phoneDisplay)} ${ring('phone')}</a><p>${esc(fullAddress())}</p></div>
+<div class="menu-foot"><a class="btn btn--gold" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--ink" href="${tel}">Call&nbsp;${phoneTxt} ${ring('phone')}</a><p>${esc(fullAddress())}</p></div>
 </div>`;
 }
 
 const ctaCard = (title = 'Have a site in mind?', text = 'Send us the location and a rough size. We will visit, talk it through and send you a written estimate.') => `<section class="card card--gold cta-card reveal" aria-label="Start a project"><div><span class="label">Start a project</span><h2 style="margin-top:18px">${title === 'Have a site in mind?' ? `Have a ${pillOf(featuredCovers().slice().reverse(), .1)} site in mind?` : esc(title)}</h2><p>${esc(text)}</p></div>
-<div class="cta-side">${badge(link('contact/') + '#enquiry', 'Start a project', 'TALK TO AN ENGINEER · FREE SITE VISIT · ')}<div class="btn-row"><a class="btn btn--ink" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--white" href="${tel}">${esc(site.phoneDisplay)} ${ring('phone')}</a></div></div></section>`;
+<div class="cta-side">${badge(link('contact/') + '#enquiry', 'Start a project', 'TALK TO AN ENGINEER · FREE SITE VISIT · ')}<div class="btn-row"><a class="btn btn--ink" href="${waLink()}">WhatsApp us ${ring('wa')}</a><a class="btn btn--white" href="${tel}">${phoneTxt} ${ring('phone')}</a></div></div></section>`;
 
 function footer() {
   const cats = Object.entries(CATS).map(([k, c]) => `<li><a href="${link('projects/')}?category=${k}">${esc(c.name)}</a></li>`).join('');
@@ -130,18 +132,18 @@ function footer() {
 <div class="footer-grid">
 <div>${brand()}<p class="intro">Civil and interior contractors from Pinjore, building across ${esc(listJoin(STATES))}.</p>
 <div class="social">${site.social.facebook ? `<a href="${esc(site.social.facebook)}" aria-label="Facebook">${ic('facebook')}</a>` : ''}${site.social.instagram ? `<a href="${esc(site.social.instagram)}" aria-label="Instagram">${ic('instagram')}</a>` : ''}<a href="${waLink()}" aria-label="WhatsApp">${ic('wa')}</a></div></div>
-<div><h2>Contact</h2><ul><li><a href="${tel}">${esc(site.phoneDisplay)}</a></li><li><a href="${waLink()}">WhatsApp</a></li><li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li><li>${site.hours ? esc(site.hours) : '<span class="gap">Office hours: to be added</span>'}</li></ul></div>
+<div><h2>Contact</h2><ul><li><a href="${tel}">${phoneTxt}</a></li><li><a href="${waLink()}">WhatsApp</a></li><li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>${site.hours ? `<li>${esc(site.hours)}</li>` : (GAPS ? '<li><span class="gap">Office hours: to be added</span></li>' : '')}</ul></div>
 <div><h2>Office</h2><address>${esc(site.address.line1)}<br>${esc(site.address.line2)}<br>${esc(site.address.district)}, ${esc(site.address.region)} ${esc(site.address.postalCode)}</address><p style="margin-top:12px"><a class="text-link" href="${esc(site.mapsUrl)}">Google Maps ${ic('up')}</a></p></div>
 <div><h2>Work</h2><ul>${cats}<li><a href="${link('gallery/')}">Gallery</a></li></ul></div>
 </div>
 <div><div class="wordmark" aria-hidden="true">Dream Heights</div>
-<div class="footer-base"><span>&copy; <span data-year>${YEAR}</span> ${esc(site.name)}</span><span class="gap">${site.gstin ? `GSTIN ${esc(site.gstin)}` : 'GSTIN: to be added'}</span></div></div>
+<div class="footer-base"><span>&copy; <span data-year>${YEAR}</span> ${esc(site.name)}</span>${site.gstin ? `<span>GSTIN ${esc(site.gstin)}</span>` : (GAPS ? '<span class="gap">GSTIN: to be added</span>' : '')}</div></div>
 </footer>`;
 }
 
 const lightbox = () => `<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
 <div class="lb-top"><span class="lb-count"></span><button class="lb-btn lb-close" type="button" aria-label="Close">${ic('x')}</button></div>
-<div class="lb-stage"><button class="lb-btn lb-prev" type="button" aria-label="Previous photo">${ic('left')}</button><img alt=""><button class="lb-btn lb-next" type="button" aria-label="Next photo">${ic('right')}</button></div>
+<div class="lb-stage"><button class="lb-btn lb-prev" type="button" aria-label="Previous photo">${ic('left')}</button><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""><button class="lb-btn lb-next" type="button" aria-label="Next photo">${ic('right')}</button></div>
 <div class="lb-bar"><p><span class="label" data-lb-title></span><span data-lb-caption></span></p><a class="btn btn--gold btn--sm" data-lb-link href="#" hidden>View project ${ring()}</a></div>
 </div>`;
 
@@ -152,6 +154,7 @@ const orgLD = () => ({
   address: { '@type': 'PostalAddress', streetAddress: `${site.address.line1}, ${site.address.line2}`, addressLocality: site.address.locality, addressRegion: site.address.region, postalCode: site.address.postalCode, addressCountry: site.address.country },
   areaServed: STATES.map((s) => ({ '@type': 'State', name: s })),
   sameAs: Object.values(site.social).filter(Boolean),
+  ...(site.mapsUrl ? { hasMap: site.mapsUrl } : {}),
   ...(site.geo ? { geo: { '@type': 'GeoCoordinates', latitude: site.geo.lat, longitude: site.geo.lng } } : {}),
   ...(site.founded ? { foundingDate: String(site.founded) } : {}),
 });
@@ -161,17 +164,17 @@ function shell({ path: p, title, description, body, current = '', og = 'images/o
   const fontsHead = PREVIEW ? '' : WEIGHTS.filter((w) => w !== 400).concat(400).slice(-2).map((w) => `<link rel="preload" href="/fonts/general-sans-${w}.woff2" as="font" type="font/woff2" crossorigin>`).join('');
   const css = PREVIEW ? `<style>${CSS}</style>` : `<link rel="stylesheet" href="/css/site.css">`;
   const js = PREVIEW ? `<script>${JS}</script>` : `<script src="/js/site.js" defer></script>`;
-  const html = `<!doctype html>
+  const html = `<!DOCTYPE html>
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${abs(p)}">
+${p === '404/' ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${abs(p)}">`}
 <meta property="og:type" content="${type}"><meta property="og:site_name" content="${esc(site.name)}"><meta property="og:locale" content="en_IN">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${abs(p)}"><meta property="og:image" content="${abs(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="${abs(p === '404/' ? '' : p)}"><meta property="og:image" content="${abs(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#e8e7e2">
 <link rel="icon" href="${asset('favicon.ico')}" sizes="any"><link rel="apple-touch-icon" href="${asset('images/brand/apple-touch-icon.png')}">
@@ -212,7 +215,7 @@ ${p.status === 'ongoing' ? '<span class="tag tag--live tag--glass">On site now</
 </a>`;
 }
 
-const faqHtml = (items) => `<div class="faq">${items.map(([q, a, todo]) => `<details><summary>${esc(q)}</summary><div>${todo ? `<div class="placeholder">${esc(a)}</div>` : `<p>${esc(a)}</p>`}</div></details>`).join('')}</div>`;
+const faqHtml = (items) => `<div class="faq">${items.filter(([, , todo]) => GAPS || !todo).map(([q, a, todo]) => `<details><summary>${esc(q)}</summary><div>${todo ? `<div class="placeholder">${esc(a)}</div>` : `<p>${esc(a)}</p>`}</div></details>`).join('')}</div>`;
 const FAQ = [
   ['Which areas do you work in?', `Our office is in Pinjore, and we have built in ${listJoin(STATES)}. Ask us about sites further away.`, false],
   ['Do you take turnkey projects?', 'To be answered by Dream Heights.', true],
@@ -261,12 +264,21 @@ const catCover = (cat) => { const p = byFeat.find((x) => x.categories[0] === cat
 const sectionPhoto = (key, cat) => resolve((site.sectionPhotos || {})[key]) || catCover(cat || key);
 const photoOf = (key, cat) => { const r = sectionPhoto(key, cat); return r && r.ph; };
 const refs = (list) => (list || []).map(resolve).filter(Boolean);
-const pillOf = (list, delay = 0) => list.length ? `<span class="ip" aria-hidden="true" style="animation-delay:${delay}s">${list.map((r, i) => `<img src="${asset(r.ph.file)}-480.webp" alt="" width="480" height="${Math.round(480 * r.ph.h / r.ph.w)}"${i ? ' loading="lazy"' : ''}${i === 0 ? ' class="on"' : ''}>`).join('')}</span>` : '';
-const badge = (href, label, text = 'DREAM HEIGHTS INFRATECH · FOUNDATION TO FINISH · ') => `<div class="badge"><svg class="badge-ring" viewBox="0 0 132 132" aria-hidden="true"><defs><path id="bc-${label.length}" d="M66 66m-52 0a52 52 0 1 1 104 0a52 52 0 1 1-104 0"/></defs><text><textPath href="#bc-${label.length}">${esc(text)}</textPath></text></svg><a href="${href}" aria-label="${esc(label)}">${ic('up')}</a></div>`;
-const gableMini = (list) => list.length ? `<div class="gable-mini" aria-hidden="true">${list.slice(0, 4).map((r, i) => `<img src="${asset(r.ph.file)}-960.webp" alt="" width="960" height="${Math.round(960 * r.ph.h / r.ph.w)}" loading="lazy"${i === 0 ? ' class="on"' : ''}>`).join('')}</div>` : '';
+const pillOf = (list, delay = 0) => list.length ? `<span class="ip" aria-hidden="true" style="animation-delay:${delay}s">${list.map((r, i) => `<img ${i ? `src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src` : 'src'}="${asset(r.ph.file)}-${pick(r.ph, 480)}.webp" alt="" width="480" height="${Math.round(480 * r.ph.h / r.ph.w)}"${i === 0 ? ' class="on"' : ''}>`).join('')}</span>` : '';
+const badge = (href, label, text = 'DREAM HEIGHTS · FOUNDATION TO FINISH · ') => `<div class="badge"><svg class="badge-ring" viewBox="0 0 132 132" aria-hidden="true"><defs><path id="bc-${label.length}" d="M66 66m-52 0a52 52 0 1 1 104 0a52 52 0 1 1-104 0"/></defs><text><textPath href="#bc-${label.length}" textLength="325" lengthAdjust="spacing">${esc(text)}</textPath></text></svg><a href="${href}" aria-label="${esc(label)}">${ic('up')}</a></div>`;
+const gableMini = (list) => list.length ? `<div class="gable-mini" aria-hidden="true">${list.slice(0, 4).map((r, i) => `<img ${i ? `src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src` : 'src'}="${asset(r.ph.file)}-${pick(r.ph, 960)}.webp" alt="" width="960" height="${Math.round(960 * r.ph.h / r.ph.w)}"${i ? '' : ' loading="lazy"'}${i === 0 ? ' class="on"' : ''}>`).join('')}</div>` : '';
 const featuredCovers = () => byFeat.slice(0, 4).map((p) => ({ ph: cover(p), p }));
 const processCard = () => `<section class="card reveal" aria-label="How we work">${head({ label: 'How we work', title: 'From first visit <span class="dim">to handover.</span>', text: 'Every job follows the same five steps, whatever its size.' })}
 <ol class="process" data-process>${PROCESS.map(([t, d]) => `<li><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`).join('')}</ol></section>`;
+
+const QUOTED = projects.filter((p) => p.testimonial && p.testimonial.text);
+const quoteSection = () => {
+  const q = QUOTED[0];
+  const quote = q ? `<div class="card quote-card reveal"><div><span class="tag">From our clients</span></div><figure style="margin:0"><div class="quote-mark" aria-hidden="true">&ldquo;</div><blockquote>${esc(q.testimonial.text)}</blockquote><figcaption class="muted" style="margin-top:14px">${esc(q.testimonial.name)}${q.testimonial.role ? `, ${esc(q.testimonial.role)}` : ''} · <a href="${plink(q)}">${esc(q.title)}</a></figcaption></figure></div>`
+    : GAPS ? `<div class="card quote-card reveal"><div><span class="tag">From our clients</span></div><div><div class="quote-mark" aria-hidden="true">&ldquo;</div><div class="placeholder"><strong>Client quote goes here.</strong> One or two lines from a client, with their name and company, used only with their permission.</div></div></div>` : '';
+  const faq = `<div class="card reveal">${head({ label: 'Questions', title: 'Good to know.', more: quote ? '' : `<a class="btn btn--ghost btn--sm" href="${link('services/')}#questions">All questions ${ring()}</a>` })}${faqHtml(FAQ.slice(0, quote ? 4 : 6))}</div>`;
+  return quote ? `<section class="duo" aria-label="Clients and questions">${quote}${faq}</section>` : `<section aria-label="Questions">${faq}</section>`;
+};
 
 /* ---------- pages ---------- */
 function home() {
@@ -294,7 +306,7 @@ function home() {
 <div class="gable-stage"><div class="gable-card" id="gable-card">
 <div class="gable-head" id="gable-head"><h1><span class="w"><span>We build</span></span> ${pillOf(pills[0], .35)} <span class="w"><span style="animation-delay:.08s">homes,</span></span> ${pillOf(pills[1], .5)} <span class="w"><span style="animation-delay:.16s">factories</span></span> <span class="w"><span class="soft" style="animation-delay:.24s">&amp;</span></span> ${pillOf(pills[2], .65)} <span class="w"><span style="animation-delay:.32s">interiors.</span></span></h1></div>
 <div class="gable-lede" id="gable-lede"><p>Civil and interior contractors from Pinjore, building across ${esc(listJoin(STATES))}, with our own engineers on every site.</p><div class="btn-row"><a class="btn btn--ink" href="${link('contact/')}#enquiry">Start a project ${ring()}</a><a class="btn btn--ghost" href="${link('projects/')}">See our work</a></div></div>
-<div class="gable-win" id="gable-win"><div class="gable-slides">${windowRefs.map((r, n) => `<img${n === 0 ? ' class="on"' : ''} src="${asset(r.ph.file)}-${pick(r.ph, 1600)}.webp" srcset="${srcset(r.ph)}" sizes="100vw" alt="${esc(r.alt)}" width="${r.ph.w}" height="${r.ph.h}" data-label="${pad2(n + 1)} · ${esc(r.label || '')}"${n === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`).join('')}</div></div>
+<div class="gable-win" id="gable-win"><div class="gable-slides">${windowRefs.map((r, n) => `<img${n === 0 ? ' class="on"' : ''} ${n ? `src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src` : 'src'}="${asset(r.ph.file)}-${pick(r.ph, 1600)}.webp" ${n ? 'data-srcset' : 'srcset'}="${srcset(r.ph)}" sizes="100vw" alt="${esc(r.alt)}" width="${r.ph.w}" height="${r.ph.h}" data-label="${pad2(n + 1)} · ${esc(r.label || '')}"${n === 0 ? ' fetchpriority="high"' : ''}>`).join('')}</div></div>
 <div class="gable-cap" id="gable-cap"><span class="tag tag--dark" id="gable-cap-text">01 · ${esc(W1.label || '')}</span></div>
 <div class="gable-badge" id="gable-badge">${badge(link('projects/'), 'See our projects')}</div>
 <div class="gable-final" id="gable-final"><h2>Built for families, <em>factories and founders.</em></h2><div class="btn-row"><a class="btn btn--gold" href="${link('contact/')}#enquiry">Start a project ${ring()}</a><a class="btn btn--line-light" href="${link('projects/')}">See our work</a></div></div>
@@ -343,11 +355,8 @@ ${processCard()}
 
 ${placesHtml()}
 
-<section class="duo" aria-label="Clients and questions">
-<div class="card quote-card reveal"><div><span class="tag">From our clients</span></div><div><div class="quote-mark" aria-hidden="true">&ldquo;</div><div class="placeholder"><strong>Client quote goes here.</strong> One or two lines from a client, with their name and company, used only with their permission.</div></div></div>
-<div class="card reveal">${head({ label: 'Questions', title: 'Good to know.' })}${faqHtml(FAQ.slice(0, 4))}</div>
-</section>`;
-  shell({ path: '', title: `${site.name} | Civil contractors in Pinjore, Panchkula`, description: `Civil and interior contractors in Pinjore, Haryana. Factories, housing and commercial interiors across ${listJoin(STATES)}. Call ${site.phoneDisplay}.`, body, ld: [orgLD()], og: W1 && W1.p ? `images/og/${W1.p.slug}.jpg` : 'images/og/default.jpg' });
+${quoteSection()}`;
+  shell({ path: '', title: `${site.name} | Civil contractors in Pinjore, Panchkula`, description: `Civil and interior contractors in Pinjore, Panchkula. Factories, homes and commercial interiors across ${listJoin(STATES)}.`, body, ld: [orgLD()], og: W1 && W1.p ? `images/og/${W1.p.slug}.jpg` : 'images/og/default.jpg' });
 }
 
 function projectsIndex() {
@@ -373,6 +382,7 @@ function projectPage(p, i) {
   const prev = projects[(i - 1 + projects.length) % projects.length];
   const next = projects[(i + 1) % projects.length];
   const gap = (v) => v ? `<dd>${esc(v)}</dd>` : '<dd class="gap">To be added</dd>';
+  const shownSpec = (rows) => rows.filter(([, v]) => GAPS || v);
   const spec = [
     ['Client', p.client], ['Location', place(p)], ['Type', p.categories.map((c) => CATS[c].name).join(', ')], ['Scope', p.scope],
     ['Size', [sqft(p), p.units].filter(Boolean).join(', ')], [p.status === 'ongoing' ? 'Started' : 'Period', period(p)],
@@ -408,7 +418,7 @@ ${p.status === 'ongoing' ? stageBar() : `<p class="float-meta">Completed · ${es
 <h1>${esc(p.title)}</h1><p class="lead">${esc(p.summary)}</p>${p.description.length ? `<div class="prose">${p.description.map((d) => `<p>${esc(d)}</p>`).join('')}</div>` : ''}
 <div class="facts">${[[inr(p.value) || '—', 'Contract value'], [duration(p), p.status === 'ongoing' ? 'On site' : 'Build time'], [town(p), 'Location']].map(([v, l]) => `<div><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div>
 ${p.testimonial ? `<blockquote style="margin:32px 0 0;font-size:1.5rem;font-weight:500;letter-spacing:-0.03em">“${esc(p.testimonial.text)}”<footer class="muted" style="font-size:1rem;margin-top:10px">${esc(p.testimonial.name)}, ${esc(p.testimonial.role)}</footer></blockquote>` : ''}</div>
-<aside class="card spec" aria-label="Project details"><span class="label" style="margin-bottom:12px">Project details</span><dl>${spec.map(([k, v]) => `<div><dt>${k}</dt>${gap(v)}</div>`).join('')}</dl>
+<aside class="card spec" aria-label="Project details"><span class="label" style="margin-bottom:12px">Project details</span><dl>${shownSpec(spec).map(([k, v]) => `<div><dt>${k}</dt>${gap(v)}</div>`).join('')}</dl>
 <a class="btn btn--ink" href="${waLink(`Hello, I saw the ${p.title} project on your website and would like to discuss something similar.`)}">Ask about a similar project ${ring('wa')}</a></aside>
 </section>
 ${p.photos.length ? `<section class="card reveal" aria-label="Photos">${head({ label: `${p.photos.length} photo${p.photos.length > 1 ? 's' : ''}`, title: 'From the site.', more: `<a class="btn btn--ghost btn--sm" href="${link('gallery/')}?project=${p.slug}">Open in gallery ${ring()}</a>` })}<div class="photo-grid" data-lightbox>${photos}</div></section>` : ''}
@@ -443,9 +453,22 @@ ${SERVICES.map((s, n) => { const rel = s.cat ? projects.filter((p) => p.categori
 <div class="card svc-text"><div><span class="index">${pad2(n + 1)} / ${pad2(SERVICES.length)}</span><h2>${esc(s.title)}</h2><p class="lead">${esc(s.text)}</p></div><ul class="svc-items">${s.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
 <div class="svc-projects">${rel.length ? `<span class="label">Projects</span>${rel.map((p) => `<a href="${plink(p)}">${esc(p.title)}</a>`).join('')}` : `<a class="btn btn--ink btn--sm" href="${waLink(`Hello, I would like to ask about ${s.title.toLowerCase()}.`)}">Ask about this ${ring('wa')}</a>`}</div></div></section>`; }).join('')}
 ${processCard()}
-<section class="card reveal" aria-label="Questions">${head({ label: 'Questions', title: 'Common questions.' })}${faqHtml(FAQ)}</section>`;
-  shell({ path: 'services/', title: `Construction services | ${site.name}`, description: `Industrial buildings, residential construction, commercial interiors, water and site infrastructure, renovation and building plan approvals, from Pinjore across ${listJoin(STATES)}.`, body, current: 'services/' });
+<section class="card reveal" id="questions" aria-label="Questions">${head({ label: 'Questions', title: 'Common questions.' })}${faqHtml(FAQ)}</section>`;
+  shell({ path: 'services/', title: `Construction services | ${site.name}`, description: `Industrial buildings, housing, commercial interiors, water and drainage works, renovation and plan approvals by ${site.name}, Pinjore.`, body, current: 'services/' });
 }
+
+// Until a written story is added (site.story: paragraphs separated by blank lines), describe the firm from its own project list.
+const storyHtml = () => {
+  if (site.story && String(site.story).trim()) return String(site.story).trim().split(/\n\s*\n/).map((t) => `<p>${esc(t.trim())}</p>`).join('');
+  const kinds = [];
+  const ind = projects.filter((p) => p.categories.includes('industrial')).map(town); if (ind.length) kinds.push(`factory and plant buildings in ${listJoin([...new Set(ind)])}`);
+  const res = projects.filter((p) => p.categories.includes('residential')); if (res.length) kinds.push(res.map((p) => `${p.units ? p.units.replace(/ \(.*\)/, '') : 'homes'} in ${town(p)}`).join(' and '));
+  const int = projects.filter((p) => p.categories.includes('interiors') && !p.categories.includes('industrial')).map(town); if (int.length) kinds.push(`commercial interiors in ${listJoin([...new Set(int)])}`);
+  return `<p class="lead">${esc(site.name)} is a civil construction firm based in ${esc(site.address.line2)}, ${esc(site.address.district)}.</p>`
+    + `<p>Our work so far includes ${esc(listJoin(kinds))}: ${projects.length} projects across ${esc(listJoin(STATES))}, ${done.length} handed over and ${ongoing.length} on site now.</p>`
+    + `<p>The same team handles the structure, the services and the finishing, so clients deal with one contractor from the first site visit to handover.</p>`
+    + (GAPS ? '<div class="placeholder" style="margin-top:20px"><strong>Your story goes here.</strong> Who started the firm, when and why. Until then the text above is written from the project list.</div>' : '');
+};
 
 function about() {
   DEPTH = 1;
@@ -454,18 +477,26 @@ function about() {
   const body = `
 <section class="card page-head"><div>${crumbs([[link(''), 'Home'], [null, 'About']])}<h1>Built by <span class="dim">engineers.</span></h1><p class="lead" style="margin-top:20px">Dream Heights Infratech is a civil construction firm from Pinjore, Panchkula, building for manufacturers, developers and business owners across ${esc(listJoin(STATES))}.</p></div>
 <div class="side">${gableMini(featuredCovers().slice(2).concat(featuredCovers().slice(0, 2)))}<a class="btn btn--ink" href="${link('projects/')}">See our projects ${ring()}</a></div></section>
-<section class="numbers" aria-label="Story and numbers"><div class="card reveal"><span class="tag">Our story</span><div class="placeholder" style="margin-top:28px"><strong>Your story goes here.</strong> Who started the firm, when and why, and what kind of work you are known for. Five to eight sentences in your own words; we will edit it together.</div></div>${numGrid()}</section>
-<section class="card card--soft reveal" aria-label="Team">${head({ label: 'Team', title: 'The people <span class="dim">on site.</span>', text: 'Photos and short bios to be added.' })}
-<ul class="team">${TEAM.map(([n, r]) => `<li class="person"><div class="photo" aria-hidden="true"><div>${esc(initials(n))}<small>Photo to come</small></div></div><h3>${esc(n)}</h3><p>${esc(r)}</p></li>`).join('')}</ul></section>
+<section class="numbers" aria-label="Story and numbers"><div class="card reveal"><span class="tag">Our story</span><div class="prose" style="margin-top:28px">${storyHtml()}</div></div>${numGrid()}</section>
+<section class="card card--soft reveal" aria-label="Team">${head({ label: 'Team', title: 'The people <span class="dim">on site.</span>', text: GAPS ? 'Photos and short bios to be added.' : '' })}
+<ul class="team">${TEAM.map(([n, r]) => `<li class="person"><div class="photo" aria-hidden="true"><div>${esc(initials(n))}${GAPS ? '<small>Photo to come</small>' : ''}</div></div><h3>${esc(n)}</h3><p>${esc(r)}</p></li>`).join('')}</ul></section>
 ${placesHtml()}
 <section class="card spec reveal" aria-label="Business details">${head({ label: 'Registration', title: 'Business details.' })}<dl style="max-width:760px">
-<div><dt>Registered name</dt>${site.legalName ? `<dd>${esc(site.legalName)}</dd>` : '<dd class="gap">To be added</dd>'}</div>
-<div><dt>Since</dt>${site.founded ? `<dd>${esc(site.founded)}</dd>` : '<dd class="gap">To be added</dd>'}</div>
-<div><dt>GSTIN</dt>${site.gstin ? `<dd>${esc(site.gstin)}</dd>` : '<dd class="gap">To be added</dd>'}</div>
-<div><dt>Udyam (MSME)</dt>${site.udyam ? `<dd>${esc(site.udyam)}</dd>` : '<dd class="gap">To be added</dd>'}</div>
+${site.legalName ? `<div><dt>Registered name</dt><dd>${esc(site.legalName)}</dd></div>` : (GAPS ? '<div><dt>Registered name</dt><dd class="gap">To be added</dd></div>' : '')}
+${site.founded ? `<div><dt>Since</dt><dd>${esc(site.founded)}</dd></div>` : (GAPS ? '<div><dt>Since</dt><dd class="gap">To be added</dd></div>' : '')}
+${site.gstin ? `<div><dt>GSTIN</dt><dd>${esc(site.gstin)}</dd></div>` : (GAPS ? '<div><dt>GSTIN</dt><dd class="gap">To be added</dd></div>' : '')}
+${site.udyam ? `<div><dt>Udyam (MSME)</dt><dd>${esc(site.udyam)}</dd></div>` : (GAPS ? '<div><dt>Udyam (MSME)</dt><dd class="gap">To be added</dd></div>' : '')}
 <div><dt>Office</dt><dd>${esc(fullAddress())}</dd></div></dl></section>`;
-  shell({ path: 'about/', title: `About us | ${site.name}`, description: `${site.name} is a civil construction firm from Pinjore, Panchkula, building factories, housing and interiors across ${listJoin(STATES)}.`, body, current: 'about/' });
+  shell({ path: 'about/', title: `About us | ${site.name}`, description: `${site.name}: engineers from Pinjore, Panchkula, building factories, housing and interiors across ${listJoin(STATES)}.`, body, current: 'about/' });
 }
+
+// Office map: a light placeholder that loads Google Maps only when the visitor asks (saves data on mobile).
+const mapBlock = () => {
+  const q = encodeURIComponent(`${site.name}, ${site.address.line2}`);
+  const src = site.geo ? `https://www.google.com/maps?q=${q}&ll=${site.geo.lat},${site.geo.lng}&z=16&hl=en&output=embed` : `https://www.google.com/maps?q=${encodeURIComponent(`${site.name}, ${fullAddress()}`)}&z=15&hl=en&output=embed`;
+  return `<div class="map" data-map="${esc(src)}"><div class="map-face" aria-hidden="true"><span class="map-pin"></span></div>
+<div class="map-cta"><a class="btn btn--ink btn--sm" href="${esc(site.mapsUrl)}" data-map-open>Show map ${ring()}</a><span>Loads Google Maps</span></div></div>`;
+};
 
 function contact() {
   DEPTH = 1;
@@ -475,24 +506,24 @@ function contact() {
 <div class="side">${gableMini(refs((site.hero || {}).window).concat(featuredCovers()))}<span class="tag tag--live">${ongoing.length} sites live right now</span></div></section>
 <section class="contact-bento" aria-label="Contact details and enquiry form">
 <div class="methods">
-<a class="card card--gold method" href="${tel}"><div class="top"><span class="ic">${ic('phone')}</span><span class="ring-link">${ic('up')}</span></div><div><span class="label">Call</span><b>${esc(site.phoneDisplay)}</b></div></a>
+<a class="card card--gold method" href="${tel}"><div class="top"><span class="ic">${ic('phone')}</span><span class="ring-link">${ic('up')}</span></div><div><span class="label">Call</span><b>${phoneTxt}</b></div></a>
 <a class="card card--ink method on-ink" href="${waLink()}"><div class="top"><span class="ic">${ic('wa')}</span><span class="ring-link ring-link--gold">${ic('up')}</span></div><div><span class="label">WhatsApp</span><b>Message us</b><p>Site photos help us reply with the right questions.</p></div></a>
-<a class="card method" href="mailto:${esc(site.email)}"><div class="top"><span class="ic">${ic('mail')}</span><span class="ring-link">${ic('up')}</span></div><div><span class="label">Email</span><b style="font-size:1.125rem">${esc(site.email)}</b></div></a>
-<div class="card method"><div class="top"><span class="ic">${ic('clock')}</span></div><div><span class="label">Office hours</span>${site.hours ? `<b>${esc(site.hours)}</b>` : '<div class="placeholder" style="padding:10px 12px;margin-top:6px">To be added</div>'}</div></div>
-<div class="card method method--wide"><div class="top"><div><span class="label">Office</span><b style="margin-top:6px">${esc(fullAddress())}</b></div><a class="ring-link" href="${esc(site.mapsUrl)}" aria-label="Open in Google Maps">${ic('up')}</a></div><div class="map-slot">A Google Map of the office loads here on the live site, once the exact pin is confirmed.</div></div>
+<a class="card method${site.hours || GAPS ? '' : ' method--wide'}" href="mailto:${esc(site.email)}"><div class="top"><span class="ic">${ic('mail')}</span><span class="ring-link">${ic('up')}</span></div><div><span class="label">Email</span><b style="font-size:1.125rem">${esc(site.email)}</b></div></a>
+${site.hours || GAPS ? `<div class="card method"><div class="top"><span class="ic">${ic('clock')}</span></div><div><span class="label">Office hours</span>${site.hours ? `<b>${esc(site.hours)}</b>` : '<div class="placeholder" style="padding:10px 12px;margin-top:6px">To be added</div>'}</div></div>` : ''}
+<div class="card method method--wide"><div class="top"><div><span class="label">Office</span><b style="margin-top:6px">${esc(fullAddress())}</b></div><a class="ring-link" href="${esc(site.mapsUrl)}" aria-label="Open in Google Maps">${ic('up')}</a></div>${mapBlock()}</div>
 </div>
 <div class="card"><form class="form" id="enquiry" aria-labelledby="enquiry-title" data-whatsapp="${site.whatsapp}" data-phone="${esc(site.phoneDisplay)}" data-endpoint="${esc(site.formEndpoint || '')}" novalidate>
 <span class="tag">Enquiry</span><h2 id="enquiry-title">Tell us about <span class="dim">the project.</span></h2><p class="muted" style="margin-bottom:8px">Only your name and phone number are needed.</p>
-<div class="form-row"><div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required></div>
+<div class="form-row"><div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
 <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div></div>
 <div class="form-row"><div class="field"><label for="f-email">Email <span class="opt">(optional)</span></label><input id="f-email" name="email" type="email" autocomplete="email"></div>
 <div class="field"><label for="f-type">Type of project</label><select id="f-type" name="type"><option value="">Choose one</option>${opt(['Factory or industrial building', 'House or villa', 'Apartment block', 'Commercial building', 'Interior or fit-out', 'Renovation', 'Rainwater harvesting or drainage', 'Something else'])}</select></div></div>
-<div class="form-row"><div class="field"><label for="f-loc">Site location</label><input id="f-loc" name="location" placeholder="Town or sector"></div>
-<div class="field"><label for="f-size">Approx. size <span class="opt">(optional)</span></label><input id="f-size" name="size" placeholder="e.g. 500 sq yd plot, 20,000 sq ft"></div></div>
+<div class="form-row"><div class="field"><label for="f-loc">Site location</label><input id="f-loc" name="location" type="text" placeholder="Town or sector"></div>
+<div class="field"><label for="f-size">Approx. size <span class="opt">(optional)</span></label><input id="f-size" name="size" type="text" placeholder="e.g. 500 sq yd plot, 20,000 sq ft"></div></div>
 <div class="form-row"><div class="field"><label for="f-budget">Budget <span class="opt">(optional)</span></label><select id="f-budget" name="budget"><option value="">Choose a range</option>${opt(['Under ₹25 lakh', '₹25 lakh – ₹1 crore', '₹1 – ₹5 crore', 'Above ₹5 crore', 'Not sure yet'])}</select></div>
 <div class="field"><label for="f-time">When do you want to start?</label><select id="f-time" name="timeline"><option value="">Choose one</option>${opt(['Within a month', 'In 1–3 months', 'In 3–6 months', 'Just planning'])}</select></div></div>
 <div class="field"><label for="f-msg">Anything else <span class="opt">(optional)</span></label><textarea id="f-msg" name="message"></textarea></div>
-<div class="btn-row"><button class="btn btn--gold" type="submit" value="whatsapp">Send on WhatsApp ${ring('wa')}</button><button class="btn btn--ghost" type="submit" value="email">Send by email</button></div>
+<div class="btn-row"><button class="btn btn--gold" type="submit" value="whatsapp">Send on WhatsApp ${ring('wa')}</button>${site.formEndpoint ? '<button class="btn btn--ghost" type="submit" value="email">Send by email</button>' : ''}</div>
 <p class="form-status" data-form-status role="status" hidden></p>
 <p class="form-note">We use your details only to reply to this enquiry.</p>
 </form></div>

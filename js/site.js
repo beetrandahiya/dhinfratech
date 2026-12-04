@@ -35,6 +35,10 @@
     menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
   }
 
+  /* Photos that wait until they are about to be shown (data-src / data-srcset) */
+  var hydrate = function (im) { if (!im || !im.dataset.src) return; if (im.dataset.srcset) { im.srcset = im.dataset.srcset; delete im.dataset.srcset; } im.src = im.dataset.src; delete im.dataset.src; };
+  var afterLoad = function (fn, ms) { var go = function () { setTimeout(fn, ms || 0); }; if (document.readyState === 'complete') go(); else addEventListener('load', go); };
+
   /* Home hero: the gable window. A house-shaped window grows to fill the card as the visitor scrolls. */
   var gable = $('#gable');
   if (gable) {
@@ -44,7 +48,8 @@
     var geom = function () {
       var W = card.clientWidth, H = card.clientHeight, narrow = W < 900;
       var gw = narrow ? W - 40 : Math.min(W * .44, 720), gh = narrow ? Math.min(H * .44, gw * .82) : Math.min(H * .62, gw * .86);
-      var R = narrow ? W - 20 : W - Math.max(20, W * .035), L = R - gw, B = H - (narrow ? 20 : Math.max(20, H * .05)), wall = gh * .6;
+      var dock = innerWidth < 1080 ? 84 : 0; // keep the window above the floating Call / WhatsApp bar on phones and tablets
+      var R = narrow ? W - 20 : W - Math.max(20, W * .035), L = R - gw, B = H - Math.max(narrow ? 20 : Math.max(20, H * .05), dock), wall = gh * .6;
       G = { from: [[L, B], [R, B], [R, B - wall], [(L + R) / 2, B - gh], [L, B - wall]], to: [[0, H], [W, H], [W, 0], [W / 2, 0], [0, 0]], L: L, R: R, B: B, wall: wall };
     };
     var easeIO = function (t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
@@ -61,7 +66,8 @@
       cap.style.opacity = fade;
       cap.style.transform = 'translate(' + (G.L + 16) + 'px,' + (G.B - 50 + e * 40) + 'px)';
       badgeEl.style.opacity = fade;
-      badgeEl.style.transform = 'translate(' + (G.R - badgeEl.offsetWidth * .6) + 'px,' + (G.B - G.wall - badgeEl.offsetHeight * .55) + 'px)';
+      var bw = badgeEl.offsetWidth;
+      badgeEl.style.transform = 'translate(' + Math.min(G.R - bw * .6, card.clientWidth - bw - 8) + 'px,' + (G.B - G.wall - badgeEl.offsetHeight * .55) + 'px)';
       fin.classList.toggle('on', e > .9 || (reduce && p > .5));
     };
     var queued = false;
@@ -70,11 +76,14 @@
     addEventListener('scroll', onGableScroll, { passive: true });
     addEventListener('resize', function () { geom(); paint(); });
     var slidesG = $$('.gable-slides img', win), gi = 0;
+    afterLoad(function () { hydrate(slidesG[1]); }, 1200);
     if (slidesG.length > 1 && !reduce) setInterval(function () {
       if (document.hidden) return;
       slidesG[gi].classList.toggle('on', false);
       gi = (gi + 1) % slidesG.length;
+      hydrate(slidesG[gi]);
       slidesG[gi].classList.toggle('on', true);
+      hydrate(slidesG[(gi + 1) % slidesG.length]);
       capText.textContent = slidesG[gi].dataset.label || '';
     }, 3800);
   }
@@ -83,6 +92,7 @@
   $$('.ip').forEach(function (pill, n) {
     var imgs = $$('img', pill), i = 0;
     if (imgs.length < 2 || reduce) return;
+    afterLoad(function () { hydrate(imgs[1]); }, 900 + n * 700);
     setTimeout(function () {
       setInterval(function () {
         if (document.hidden) return;
@@ -90,6 +100,7 @@
         a.classList.toggle('on', false); a.classList.toggle('out', true);
         i = (i + 1) % imgs.length;
         var b = imgs[i];
+        hydrate(b); hydrate(imgs[(i + 1) % imgs.length]);
         b.classList.toggle('out', false); void b.offsetWidth; b.classList.toggle('on', true);
         setTimeout(function () { a.classList.toggle('out', false); }, 950);
       }, 2600);
@@ -98,10 +109,12 @@
   $$('.gable-mini').forEach(function (box) {
     var imgs = $$('img', box), i = 0;
     if (imgs.length < 2 || reduce) return;
+    afterLoad(function () { hydrate(imgs[1]); }, 1500);
     setInterval(function () {
       if (document.hidden) return;
       imgs[i].classList.toggle('on', false);
       i = (i + 1) % imgs.length;
+      hydrate(imgs[i]); hydrate(imgs[(i + 1) % imgs.length]);
       imgs[i].classList.toggle('on', true);
     }, 3400);
   });
@@ -224,6 +237,22 @@
       if (on !== over) { over = on; cursor.style.setProperty('--s', on ? 1 : 0); }
     }, { passive: true });
   }
+
+  /* Office map: load Google Maps only when asked (the link opens Google Maps if this script never runs) */
+  $$('[data-map]').forEach(function (box) {
+    var open = $('[data-map-open]', box);
+    if (!open) return;
+    open.addEventListener('click', function (e) {
+      e.preventDefault();
+      var f = document.createElement('iframe');
+      f.src = box.dataset.map;
+      f.title = 'Map of the Dream Heights Infratech office in Pinjore';
+      f.setAttribute('allowfullscreen', '');
+      f.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+      box.appendChild(f);
+      box.classList.add('is-live');
+    });
+  });
 
   /* Enquiry form: WhatsApp works now; email needs a form endpoint (set later in site settings) */
   var form = $('#enquiry');

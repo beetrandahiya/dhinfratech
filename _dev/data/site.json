@@ -19,8 +19,11 @@
   "postalCode": "134102",
   "country": "IN"
  },
- "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Dream+Heights+Infratech+Pinjore",
- "geo": null,
+ "mapsUrl": "https://maps.google.com/?cid=17656451622153587146",
+ "geo": {
+  "lat": 30.8062159,
+  "lng": 76.8992493
+ },
  "hours": null,
  "social": {
   "facebook": "https://www.facebook.com/infratech.dh",
