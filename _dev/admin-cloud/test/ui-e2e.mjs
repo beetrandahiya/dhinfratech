@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FakeGitHub, workingTreeFiles } from './fake-github.mjs';
 import { render, GENERATED } from '../../tools/render.mjs';
+import { webpSize, jpegSize } from '../../admin/shared/rules.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(HERE, '../..');
@@ -18,7 +19,10 @@ const B = `http://127.0.0.1:${PORT}`;
 const USER = 'owner@example.com';
 const NAME = 'Prakrisht';
 const OUT = fs.mkdtempSync(path.join(process.env.UI_TMP || os.tmpdir(), 'dh-admin-ui-'));
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+// Makes Chromium behave like Safari on an iPhone for the photo code (no canvas WebP, 16.7 MP canvas limit).
+const SAFARI = path.join(REPO, '_dev/admin/test/safari-like.js');
+const IOS_LIMIT = 16777216;
 
 const results = [];
 const pass = (name, cond, info = '') => { results.push([name, !!cond]); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${info ? `  [${info}]` : ''}`); };
@@ -64,13 +68,24 @@ try {
     r.on('error', (e) => resolve({ status: 0, text: String(e) }));
   });
   pass('DEV_BYPASS_AUTH is refused when the host is not localhost', spoof.status === 401 && /DEV_BYPASS_AUTH/.test(spoof.text), `${spoof.status} ${spoof.text.slice(0, 80)}`);
+  // The WebP encoder for Safari is part of the Worker's own files (never a CDN), and the policy lets it compile.
+  const wasmRes = await fetch(`${B}/admin/vendor/jsquash-webp/codec/enc/webp_enc_simd.wasm`);
+  const wasmBytes = Buffer.from(await wasmRes.arrayBuffer());
+  pass('The WebP encoder is served from the Worker assets as application/wasm', wasmRes.ok && wasmRes.headers.get('content-type') === 'application/wasm' && wasmBytes.equals(fs.readFileSync(path.join(REPO, '_dev/admin/vendor/jsquash-webp/codec/enc/webp_enc_simd.wasm'))), wasmRes.headers.get('content-type'));
+  pass("The admin page's policy allows WebAssembly ('wasm-unsafe-eval') and nothing new besides", /script-src 'self' https:\/\/cdn\.jsdelivr\.net blob: 'unsafe-eval' 'wasm-unsafe-eval';/.test(home.headers.get('content-security-policy') || ''));
+  pass('The encoder licence goes along with it', (await fetch(`${B}/admin/vendor/jsquash-webp/LICENSE`)).ok);
 
   browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
   const page = await ctx.newPage();
   const consoleErrors = [];
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-  page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+  const dialogs = [];
+  const watch = (pg) => {
+    pg.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    pg.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+    pg.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+  };
+  watch(page);
   const waitToast = async (re) => { await page.waitForFunction((src) => { const t = document.querySelector('#toast'); return t && !t.hidden && new RegExp(src).test(t.textContent); }, re.source, { timeout: 30000 }); return page.textContent('#toast'); };
   const hideToast = () => page.evaluate(() => { document.querySelector('#toast').hidden = true; });
 
@@ -80,7 +95,9 @@ try {
     const paint = (w, h, hue) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = `hsl(${hue},55%,50%)`; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(w * 0.1, h * 0.1, w * 0.3, h * 0.3); return c; };
     const toB64 = async (blob) => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
     const blob = (c, t) => new Promise((r) => c.toBlob(r, t, 0.9));
-    return { 'wide.jpg': await toB64(await blob(paint(2400, 1600, 30), 'image/jpeg')), 'medium.png': await toB64(await blob(paint(1200, 900, 200), 'image/png')) };
+    const big = paint(8064, 6048, 90); // an iPhone 48 MP photo: more pixels than an iPhone canvas may have
+    const x = big.getContext('2d'); x.fillStyle = 'rgb(230,20,20)'; x.fillRect(0, 0, 8064, 600); x.fillStyle = 'rgb(20,20,230)'; x.fillRect(0, 5448, 8064, 600);
+    return { 'wide.jpg': await toB64(await blob(paint(2400, 1600, 30), 'image/jpeg')), 'medium.png': await toB64(await blob(paint(1200, 900, 200), 'image/png')), 'iphone-48mp.jpg': await toB64(await blob(big, 'image/jpeg')) };
   });
   for (const [n, b] of Object.entries(fx)) fs.writeFileSync(path.join(OUT, n), Buffer.from(b, 'base64'));
 
@@ -164,6 +181,46 @@ try {
   const gone = shed.photos[0];
   pass('Photo deleted with its files in one commit', project('online-test-shed').photos.length === 1 && gone.sizes.every((w) => !fake.filesAt().has(`${gone.file}-${w}.webp`)));
 
+  // Home page photos: pick a project photo for the house window and the roof-shaped photo, remove all stock photos.
+  await hideToast();
+  await page.click('a[data-nav="settings"]');
+  await page.waitForSelector('#home-photos .slot-list');
+  const site0 = json('_dev/data/site.json');
+  const shedRef = ['online-test-shed', 0];
+  const refSel = (r) => `.choose[data-ref='${JSON.stringify(r)}']`;
+  await page.click('[data-add="window"]');
+  await page.waitForSelector('.sheet');
+  const groups = await page.$$eval('.choose-group h3', (l) => l.map((h) => h.firstChild.textContent.trim()));
+  const stockN = Object.keys(site0.placeholders || {}).length;
+  pass('Chooser lists project photos by project (the new one too) and the stock photos, each with a Stock badge', groups.includes('Online Test Shed') && groups.at(-1) === 'Stock placeholders' && (await page.$$('.choose-group--stock .choose .badge--stock')).length === stockN && stockN > 0, groups.join(' | '));
+  const isStock = (r) => typeof r === 'string' && r.startsWith('placeholder:');
+  const keep = (site0.hero?.window || []).filter((r) => !isStock(r));
+  if (keep.length + 1 > 8) throw new Error('window too full for this test');
+  await page.click(refSel(shedRef));
+  await page.click('.sheet-foot [data-close]');
+  await page.click('[data-pick="statement"]');
+  await page.click(refSel(shedRef));
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  const stockShown = await page.$$eval('#home-photos .slot-row .badge--stock, #home-photos .pill-slot .badge--stock, #home-photos .section-card .badge--stock', (l) => l.length);
+  await page.click('[data-stockall]');
+  await page.waitForSelector('[data-stockconfirm]:not([hidden])');
+  await page.click('[data-stockyes]');
+  await page.waitForSelector('[data-stockdone]');
+  pass('"Remove all stock photos" asks in the page, then says empty spots use project covers', stockShown > 0 && /Empty spots will use project cover photos automatically/.test(await page.textContent('[data-stockdone]')) && dialogs.length === 0, `${stockShown} stock photos shown`);
+  const beforeHome = fake.head();
+  await page.click('#sform [data-save]');
+  await waitToast(/Saved\. Live on/);
+  const siteH = json('_dev/data/site.json');
+  pass('Home page photos saved in one commit through the site settings save', fake.objects.get(fake.head()).parents[0] === beforeHome && headMessage() === `Admin: update site settings (by ${NAME})`);
+  pass('…window, headline and section photos as picked, without any stock photo', JSON.stringify(siteH.hero.window) === JSON.stringify([...keep, shedRef]) && JSON.stringify(siteH.sectionPhotos.statement) === JSON.stringify(shedRef) && !JSON.stringify([siteH.hero.window, siteH.hero.pills, siteH.sectionPhotos]).includes('placeholder:'), JSON.stringify(siteH.hero.window));
+  pass('…the stock photo details and every other setting kept', JSON.stringify(siteH.placeholders) === JSON.stringify(site0.placeholders) && Object.keys(site0).every((k) => ['hero', 'sectionPhotos'].includes(k) || JSON.stringify(site0[k]) === JSON.stringify(siteH[k])) && siteH.hero._note === site0.hero?._note);
+  const homeHtml = fake.readText('index.html');
+  pass('…and the home page in the same commit shows the project photo, no stock photos', homeHtml.includes('images/projects/online-test-shed/online-test-shed-') && !homeHtml.includes('images/placeholder/') && fake.diff(beforeHome, fake.head()).changed.includes('index.html'));
+  const dNow = await (await fetch(`${B}/api/data`)).json();
+  const vReq = await fetch(`${B}/api/site/save`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: B }, body: JSON.stringify({ site: { ...dNow.site, hero: { window: [['online-test-shed', 42]], pills: dNow.site.hero.pills } }, base: dNow.versions.site }) });
+  const vRes = { status: vReq.status, body: await vReq.json() };
+  pass('The Worker refuses a home page photo that does not exist', vRes.status === 400 && /no longer exists/.test(vRes.body.fields?.['hero.window'] || ''), JSON.stringify(vRes.body.fields));
+
   // Site settings.
   await hideToast();
   await page.click('a[data-nav="settings"]');
@@ -173,6 +230,47 @@ try {
   await waitToast(/Saved\. Live on/);
   const site = json('_dev/data/site.json');
   pass('Settings saved; hero, sectionPhotos and placeholders kept', site.hours === 'Mon–Sat, 9:30 am – 6:30 pm' && !!site.hero && !!site.sectionPhotos && !!site.placeholders && fake.readText('contact/index.html').includes('Mon–Sat, 9:30 am – 6:30 pm'));
+
+  // iPhone: a 48 MP photo, made smaller and turned into WebP the way Safari has to (WebAssembly encoder).
+  const ic = await browser.newContext({ ...devices['iPhone 13'] });
+  await ic.addInitScript({ path: SAFARI });
+  const ip = await ic.newPage();
+  watch(ip);
+  const vendor = [];
+  ip.on('response', (r) => { if (r.url().includes('/admin/vendor/')) vendor.push(`${r.status()} ${r.headers()['content-type']} ${r.url().split('/admin/vendor/')[1]}`); });
+  await ip.goto(`${B}/#/project/online-test-shed`);
+  await ip.waitForSelector('.photo-grid li');
+  pass('iPhone: no "can\'t add photos" warning online any more', !(await ip.$('#main > .alert--warn')));
+  const beforeIp = fake.head();
+  await ip.setInputFiles('[data-files]', path.join(OUT, 'iphone-48mp.jpg'));
+  await ip.waitForFunction(() => /added/.test(document.querySelector('[data-qsum]')?.textContent || ''), null, { timeout: 180000 });
+  const ipSum = await ip.textContent('[data-qsum]');
+  const shedIp = project('online-test-shed');
+  const added = shedIp.photos.at(-1);
+  pass('iPhone: the 48 MP photo is added in one commit', /1 photo added/.test(ipSum) && fake.objects.get(fake.head()).parents[0] === beforeIp && headMessage() === `Admin: add 1 photo to Online Test Shed (by ${NAME})`, ipSum);
+  const sizesOk = `${added.w}x${added.h}:${added.sizes.join('/')}` === '1600x1200:480/960/1600' && added.sizes.every((w) => { const d = webpSize(fake.read(`${added.file}-${w}.webp`)); return d && d.w === w && Math.abs(d.h - Math.round((1200 * w) / 1600)) <= 1; });
+  pass('iPhone: the commit holds real WebP files at 480, 960 and 1600 px', sizesOk, `${added.w}x${added.h}`);
+  pass('iPhone: the encoder came from the Worker itself, as application/wasm', vendor.some((v) => /^200 application\/wasm jsquash-webp\/codec\/enc\/webp_enc(_simd)?\.wasm$/.test(v)), vendor.join(' | '));
+  const simIp = await ip.evaluate(() => self.__sim);
+  pass('iPhone: no canvas or decoded picture over the 16.7 MP limit', simIp.overLimit.length === 0 && simIp.maxCanvas <= IOS_LIMIT && simIp.maxBitmap <= IOS_LIMIT, JSON.stringify(simIp));
+  const ogShed = fake.filesAt().get('images/og/online-test-shed.jpg').sha;
+  await ip.evaluate(() => { document.querySelector('#toast').hidden = true; });
+  await ip.click(`.photo-grid li[data-i="${shedIp.photos.length - 1}"] [data-act="cover"]`);
+  await ip.waitForFunction(() => { const t = document.querySelector('#toast'); return t && !t.hidden && /Saved\. Live on/.test(t.textContent); }, null, { timeout: 30000 });
+  const ogNew = fake.read('images/og/online-test-shed.jpg');
+  const ogD = jpegSize(ogNew);
+  pass('iPhone: making it the cover commits a new 1200×630 share image', project('online-test-shed').photos.at(-1).cover === true && fake.filesAt().get('images/og/online-test-shed.jpg').sha !== ogShed && ogD?.w === 1200 && ogD?.h === 630);
+  // Phone layout of the home page photos and the chooser.
+  await ip.goto(`${B}/#/settings`);
+  await ip.waitForSelector('#home-photos .slot-list');
+  pass('iPhone: Site settings with Home page photos fits the screen', (await ip.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
+  await ip.tap('[data-add="window"]');
+  await ip.waitForSelector('.sheet');
+  await ip.waitForTimeout(400);
+  const sh = await ip.evaluate(() => { const r = document.querySelector('.sheet').getBoundingClientRect(); return { left: r.left, width: r.width, bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight }; });
+  pass('iPhone: the chooser is a full-width sheet at the bottom', sh.left === 0 && sh.width === sh.vw && Math.abs(sh.bottom - sh.vh) <= 1, JSON.stringify(sh));
+  await ip.screenshot({ path: path.join(OUT, 'iphone-chooser.png') });
+  await ic.close();
 
   // Recent changes instead of Publish.
   await page.click('a[data-nav="publish"]');
@@ -194,6 +292,7 @@ try {
   await waitToast(/Saved\. Live on/);
   const after = fake.filesAt();
   pass('Project, photos, share image and page removed', !project('online-test-shed') && ![...after.keys()].some((f) => f.includes('online-test-shed')));
+  pass('…and its photos are no longer on the home page (site.json follows)', !fake.readText('_dev/data/site.json').includes('online-test-shed'));
 
   // The pages the Worker made are byte-identical to the build CLI's (so the GitHub Action won't redo them).
   const all = new Map([...after].map(([k, e]) => [k, fake.objects.get(e.sha).data]));
@@ -212,6 +311,7 @@ try {
   await m.close();
   await page.screenshot({ path: path.join(OUT, 'projects.png'), fullPage: true });
   pass('No console errors', consoleErrors.length === 0, consoleErrors.join(' | ').slice(0, 300));
+  pass('No browser pop-up dialogs (alert/confirm)', dialogs.length === 0, dialogs.join(' | '));
   console.log(`screenshots in ${OUT}`);
 } catch (e) {
   console.error('TEST CRASHED:', e);

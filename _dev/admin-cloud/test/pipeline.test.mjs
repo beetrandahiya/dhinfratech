@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { FakeGitHub, workingTreeFiles } from './fake-github.mjs';
 import { createWorker } from '../src/app.mjs';
@@ -507,4 +508,128 @@ test('with real sign-in: the API and photo previews need a valid Cloudflare Acce
   assert.equal(r.headers.get('content-type'), 'text/plain; charset=utf-8');
   r = await call('GET', '/images/og/sun-industries.jpg', undefined, { 'Cf-Access-Jwt-Assertion': await sign({ email: USER }) });
   assert.equal(r.status, 200);
+});
+
+/* ---------- home page photos, and photos from iPhones ---------- */
+const photoRefs = (projects) => projects.flatMap((p) => p.photos.map((_, i) => [p.slug, i]));
+const stockRefs = (site) => Object.keys(site.placeholders || {}).map((k) => `placeholder:${k}`);
+const hasStock = (site) => JSON.stringify([site.hero?.window, site.hero?.pills, site.sectionPhotos]).includes('placeholder:');
+
+test('home page photos: saved with the site settings in one commit, checked by the shared rules, everything else untouched', async () => {
+  const { fake, call } = setup();
+  const d = (await call('GET', '/api/data')).json;
+  const s = d.site;
+  const refs = photoRefs(d.projects);
+  const stock = stockRefs(s);
+  assert.ok(refs.length >= 9 && stock.length >= 1, 'enough photos in the repo for this test');
+  const hero = { window: [refs[3], stock[0], refs[0]], pills: [[refs[1]], [], [stock[0], refs[2]]] };
+  const sectionPhotos = { statement: refs[4], industrial: stock[0] };
+  const head = fake.head();
+  // Refused, with a message for the right part of the page, and nothing committed.
+  const refused = async (site, field, re) => {
+    const r = await call('POST', '/api/site/save', { site: { ...s, ...site }, base: d.versions.site });
+    assert.equal(r.status, 400, r.text);
+    assert.match(r.json.fields?.[field] || '', re, `${field}: ${r.text}`);
+  };
+  await refused({ hero: { ...hero, window: [[refs[0][0], 999]] } }, 'hero.window', /no longer exists/);
+  await refused({ hero: { ...hero, window: ['placeholder:not-a-stock-photo'] } }, 'hero.window', /no longer exists/);
+  await refused({ hero: { ...hero, window: refs.slice(0, 9) } }, 'hero.window', /at most 8/);
+  await refused({ hero: { ...hero, pills: [[], []] } }, 'hero.pills', /exactly three/);
+  await refused({ hero: { ...hero, pills: [refs.slice(0, 5), [], []] } }, 'hero.pills', /at most 4/);
+  await refused({ sectionPhotos: { ...sectionPhotos, homepage: refs[0] } }, 'sectionPhotos', /no photo spot called/);
+  await refused({ sectionPhotos: { statement: ['no-such-project', 0] } }, 'sectionPhotos.statement', /no longer exists/);
+  assert.equal(fake.head(), head, 'nothing was committed');
+  // Saved.
+  const r = await call('POST', '/api/site/save', { site: { ...s, hero, sectionPhotos }, base: d.versions.site });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.commit.message, `Admin: update site settings (by ${NAME})`);
+  const site = json(fake, '_dev/data/site.json');
+  assert.deepEqual(site.hero, { ...s.hero, ...hero }, 'window and pills saved; _note and any other hero keys kept');
+  assert.deepEqual(Object.keys(site.hero), Object.keys(s.hero));
+  const keys = Object.keys(s.sectionPhotos).filter((k) => k in sectionPhotos).concat(Object.keys(sectionPhotos).filter((k) => !(k in s.sectionPhotos)));
+  assert.deepEqual(site.sectionPhotos, Object.fromEntries(keys.map((k) => [k, sectionPhotos[k]])), 'spots left out fall back to project covers; key order kept');
+  for (const k of Object.keys(s)) if (k !== 'hero' && k !== 'sectionPhotos') assert.deepEqual(site[k], s[k], `${k} untouched`);
+  assert.deepEqual(Object.keys(site), Object.keys(s));
+  const diff = fake.diff(head, fake.head());
+  assert.ok(diff.changed.includes('_dev/data/site.json') && diff.changed.includes('index.html'), diff.changed.join(' '));
+  assert.ok(diff.changed.every((f) => f === '_dev/data/site.json' || isGenerated(f)), 'only site.json and pages');
+  // A request without the home page photos (an older admin page) leaves them alone.
+  const v2 = (await call('GET', '/api/data')).json.versions.site;
+  const { hero: _h, sectionPhotos: _s, ...plain } = site;
+  const r2 = await call('POST', '/api/site/save', { site: { ...plain, hours: 'Mon–Sat' }, base: v2 });
+  assert.equal(r2.status, 200, r2.text);
+  const after = json(fake, '_dev/data/site.json');
+  assert.deepEqual([after.hero, after.sectionPhotos, after.hours], [site.hero, site.sectionPhotos, 'Mon–Sat']);
+});
+
+test('remove all stock photos: every placeholder pointer goes, the stock photo details and files stay, pages use project covers', async () => {
+  const { fake, call } = setup();
+  const d = (await call('GET', '/api/data')).json;
+  const s = d.site;
+  // Make sure there is something to remove, whatever the repo holds right now.
+  const stock = stockRefs(s);
+  const withStock = { ...s, hero: { ...s.hero, window: [stock[0], ...(s.hero?.window || []).filter((r) => r !== stock[0])].slice(0, 8), pills: s.hero?.pills || [[], [], []] }, sectionPhotos: { ...s.sectionPhotos, 'interiors-tile': stock[0] } };
+  let r = await call('POST', '/api/site/save', { site: withStock, base: d.versions.site });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(fake.readText('index.html').includes('images/placeholder/'), 'the home page shows a stock photo');
+  const cur = json(fake, '_dev/data/site.json');
+  assert.ok(hasStock(cur));
+  const noStock = (l) => l.filter((x) => !(typeof x === 'string' && x.startsWith('placeholder:')));
+  const form = { ...cur, hero: { window: noStock(cur.hero.window), pills: cur.hero.pills.map(noStock) }, sectionPhotos: Object.fromEntries(Object.entries(cur.sectionPhotos).filter(([, x]) => !(typeof x === 'string' && x.startsWith('placeholder:')))) };
+  const head = fake.head();
+  r = await call('POST', '/api/site/save', { site: form, base: r.json.versions.site });
+  assert.equal(r.status, 200, r.text);
+  const site = json(fake, '_dev/data/site.json');
+  assert.equal(hasStock(site), false);
+  assert.deepEqual(site.placeholders, s.placeholders, 'stock photo details kept');
+  const files = fake.filesAt();
+  for (const p of Object.values(s.placeholders)) for (const w of p.sizes) assert.ok(files.has(`${p.file}-${w}.webp`), `${p.file}-${w}.webp kept`);
+  assert.deepEqual(site.heroSlides, s.heroSlides, 'heroSlides kept');
+  assert.equal(fake.readText('index.html').includes('images/placeholder/'), false, 'empty spots now use project cover photos');
+  assert.ok(fake.diff(head, fake.head()).changed.includes('index.html'));
+});
+
+test('heroSlides is only a fallback now: deleting the photo of the last hero slide, or its project, is allowed', async () => {
+  const { fake, call } = setup();
+  const d0 = (await call('GET', '/api/data')).json;
+  const p = d0.projects.find((x) => x.photos.length >= 2);
+  const i = p.photos.findIndex((x) => !x.cover && x !== p.photos[0]);
+  const site = { ...d0.site, heroSlides: [[p.slug, i]] };
+  fake.commitFiles({ '_dev/data/site.json': `${JSON.stringify(site, null, 1)}\n` }, 'Only one hero slide');
+  let r = await call('POST', '/api/photos/delete', { slug: p.slug, file: p.photos[i].file });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(json(fake, '_dev/data/site.json').heroSlides, [], 'the last hero slide went without a fuss');
+  const q = (await call('GET', '/api/data')).json.projects.find((x) => x.photos.length && x.slug !== p.slug);
+  fake.commitFiles({ '_dev/data/site.json': `${JSON.stringify({ ...json(fake, '_dev/data/site.json'), heroSlides: [[q.slug, 0]] }, null, 1)}\n` }, 'Another single slide');
+  r = await call('POST', '/api/projects/delete', { slug: q.slug });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(json(fake, '_dev/data/site.json').heroSlides, []);
+});
+
+test('deleting a photo the home page uses: it is dropped from site.json and the note says so', async () => {
+  const { fake, call } = setup();
+  const d = (await call('GET', '/api/data')).json;
+  const p = d.projects.find((x) => x.photos.length >= 2);
+  const i = p.photos.findIndex((x) => !x.cover && x !== p.photos[0]);
+  let r = await call('POST', '/api/site/save', { site: { ...d.site, sectionPhotos: { ...d.site.sectionPhotos, statement: [p.slug, i] } }, base: d.versions.site });
+  assert.equal(r.status, 200, r.text);
+  r = await call('POST', '/api/photos/delete', { slug: p.slug, file: p.photos[i].file });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.notes.join(' '), /one of the home page photos/);
+  assert.equal(json(fake, '_dev/data/site.json').sectionPhotos.statement, undefined);
+});
+
+test('the WebP encoder for Safari is copied into the Worker assets, and both admins use the same CSP with wasm-unsafe-eval', () => {
+  const PUBLIC = path.join(REPO, '_dev/admin-cloud/public');
+  const VENDOR = path.join(REPO, '_dev/admin/vendor');
+  const walk = (dir, pre = '') => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name), `${pre}${e.name}/`) : [`${pre}${e.name}`]));
+  const files = walk(VENDOR);
+  for (const f of ['jsquash-webp/LICENSE', 'jsquash-webp/codec/LICENSE.codec.md', 'jsquash-webp/meta.js', 'jsquash-webp/utils.js', 'jsquash-webp/codec/enc/webp_enc.js', 'jsquash-webp/codec/enc/webp_enc.wasm', 'jsquash-webp/codec/enc/webp_enc_simd.js', 'jsquash-webp/codec/enc/webp_enc_simd.wasm']) assert.ok(files.includes(f), `${f} is in _dev/admin/vendor`);
+  for (const f of files) assert.ok(fs.readFileSync(path.join(PUBLIC, 'admin/vendor', f)).equals(fs.readFileSync(path.join(VENDOR, f))), `public/admin/vendor/${f} matches`);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(VENDOR, 'jsquash-webp/package.json'), 'utf8')).version, '1.5.0');
+  const cloudCsp = fs.readFileSync(path.join(PUBLIC, '_headers'), 'utf8').match(/Content-Security-Policy: (.*)/)[1];
+  const localCsp = fs.readFileSync(path.join(REPO, '_dev/admin/server.mjs'), 'utf8').match(/const ADMIN_CSP = "([^"]+)"/)[1];
+  assert.equal(cloudCsp, localCsp, 'the same policy in both admins');
+  assert.match(cloudCsp, /script-src 'self' https:\/\/cdn\.jsdelivr\.net blob: 'unsafe-eval' 'wasm-unsafe-eval';/);
+  assert.match(cloudCsp, /default-src 'self';.*connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'$/);
 });

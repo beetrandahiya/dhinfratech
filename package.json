@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node _dev/tools/build.mjs",
     "preview": "node _dev/tools/build.mjs --preview",
-    "admin": "node _dev/admin/server.mjs"
+    "admin": "node _dev/admin/server.mjs",
+    "test:admin": "node _dev/admin/test/run.mjs"
   },
   "engines": { "node": ">=18" }
 }

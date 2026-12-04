@@ -107,12 +107,12 @@ The admin explains problems in plain words. The usual ones:
 ## Good to know
 
 - Commit messages name who saved, like `Admin: update Royal Green Homes (by Prakrisht)`, using the names in `ALLOWED_EMAILS`. Email addresses never appear in the public repository.
-- Photos are made smaller in the browser before upload, exactly as on the laptop. That needs **Chrome or Edge** on a computer or Android phone. iPhones and iPads can change text and settings, but can't add photos (their browsers can't make WebP pictures).
+- Photos are made smaller in the browser before upload, exactly as on the laptop. This works on iPhones and iPads too: Safari can't make WebP pictures by itself, so the admin uses its own WebP maker there (it is part of the admin, not downloaded from anywhere else). It is slower, so each photo takes a few seconds.
 - The laptop admin (`npm run admin`) still works. Its Publish now takes in changes made online first (`git pull --rebase`) before sending.
 
 ## For developers
 
 - `src/` is the Worker: `app.mjs` (routes, request checks, photo previews), `access.mjs` (sign-in check), `repo.mjs` (one commit per save with the Git Data API, retried up to 3 times), `ops.mjs` (the changes), `github.mjs` (REST client). The validation rules are shared with the local admin in `../admin/shared/rules.mjs`; the pages come from `../tools/render.mjs`.
-- The admin page is `../admin/index.html`, `admin.js` and `admin.css`, copied into `public/` by `scripts/prepare.mjs` before every dev or deploy. Don't edit `public/`.
-- `npm test` runs the sign-in and save-pipeline tests against an in-memory fake GitHub. `npm run test:ui` drives the admin in Chromium under `wrangler dev` (it needs Playwright, which is not a dependency). Neither touches the real repository.
+- The admin page is `../admin/index.html`, `admin.js` and `admin.css`, copied into `public/` by `scripts/prepare.mjs` before every dev or deploy, with the WebP encoder for Safari from `../admin/vendor/` (WebAssembly; the page's policy allows it with `'wasm-unsafe-eval'`). Don't edit `public/`.
+- `npm test` runs the sign-in, save-pipeline and home-page-photo rules tests against an in-memory fake GitHub. `npm run test:ui` drives the admin in Chromium under `wrangler dev` (it needs Playwright, which is not a dependency), including an iPhone-style 48 MP photo upload. Neither touches the real repository. The laptop admin has its own test: `npm run test:admin` in the website folder.
 - `npm run dev` runs the Worker on your computer. Copy `.dev.vars.example` to `.dev.vars` first. **With a real GitHub key, saves made in dev are real commits on the live site.** `DEV_BYPASS_AUTH=1` only works on localhost.

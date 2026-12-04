@@ -1,4 +1,5 @@
-/* Dream Heights admin — plain JavaScript, no libraries.
+/* Dream Heights admin — plain JavaScript. The only libraries are loaded on demand: the WebP encoder in vendor/ (for
+   browsers that can't make WebP pictures, like Safari on iPhone and iPad) and heic2any (for HEIC photos).
    Two modes, one page: on the laptop it talks to server.mjs (local mode); online it talks to the Cloudflare Worker
    in _dev/admin-cloud (cloud mode), where every save is a commit that goes live by itself. The page knows which
    from <html data-mode="cloud"> (added when the online admin is built) and from /api/data's "mode". */
@@ -515,6 +516,7 @@ ${e?.details ? `<details><summary>Technical details (for your developer)</summar
     render(hash);
   }
   function render(hash = current) {
+    closeChooser?.();
     dirtyCheck = null;
     current = hash;
     clearAlerts();
@@ -607,7 +609,7 @@ ${field('start', 'Month work started', input('start', p.start, 'type="month"'), 
 ${field('end', 'Month work finished', input('end', p.end, 'type="month"'), { optional: true, hint: '<span data-endhint>Leave empty if you are not sure.</span>' })}
 </div></fieldset></section>
 
-<section class="card"><fieldset class="fieldset"><legend><h2>Size and value</h2><p>Shown in the project details box. Anything left empty shows as “to be added”.</p></legend>
+<section class="card"><fieldset class="fieldset"><legend><h2>Size and value</h2><p>Shown in the project details box. Anything left empty is simply left out on the live site.</p></legend>
 ${field('scope', 'Scope of work', input('scope', p.scope, 'type="text" maxlength="160"'), { optional: true, hint: 'In a few words, for example <b>Civil construction</b> or <b>Interior design and fit-out</b>.' })}
 <div class="grid-2">
 <div class="field" data-field="size"><label for="f-size">Built-up area in square feet <span class="opt">(optional)</span></label>${input('size', p.size ? p.size.toLocaleString('en-IN') : '', 'type="text" inputmode="numeric" maxlength="14"')}
@@ -1026,14 +1028,250 @@ ${fixedPositions.length ? `<p class="warn-box" style="margin-bottom:16px">Positi
     return { pending: () => !!(timer || inFlight || uploading), busyUploading: () => uploading > 0, flush };
   }
 
+  /* ---------- Home page photos (in Site settings) ---------- */
+  // site.json: hero.window (the big house-shaped window), hero.pills (the small photos inside the headline) and
+  // sectionPhotos. A photo is "placeholder:<name>" (a stock photo from site.placeholders) or ["project-slug", index].
+  // Spots left empty fall back to project cover photos in the page generator.
+  const HOME_MAX = { window: 8, pill: 4 };
+  const PILLS = [['Homes', 'next to “homes”'], ['Factories', 'next to “factories”'], ['Interiors', 'next to “interiors”']];
+  const SECTIONS = [
+    ['industrial', 'Industrial buildings', 'services page and home tile'],
+    ['residential', 'Housing', 'services page and home tile'],
+    ['interiors', 'Commercial buildings and interiors', 'services page'],
+    ['infrastructure', 'Water and infrastructure', 'services page and home tile'],
+    ['renovation', 'Renovation and maintenance', 'services page and home tile'],
+    ['design', 'Design and approvals', 'services page and home tile'],
+    ['statement', 'Roof-shaped photo on the home page', ''],
+    ['interiors-tile', 'Interiors tile on the home page', ''],
+  ];
+  const isStock = (r) => typeof r === 'string' && r.startsWith('placeholder:');
+  const sameRef = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const copyRef = (r) => (Array.isArray(r) ? [r[0], r[1]] : r);
+  // Project photos the home page points at (for the "Home page" badge in a project's photos).
+  const homeRefsOf = (site) => {
+    const h = site?.hero && typeof site.hero === 'object' ? site.hero : {};
+    return [...(Array.isArray(h.window) ? h.window : []), ...(Array.isArray(h.pills) ? h.pills.filter(Array.isArray).flat() : []), ...Object.values(site?.sectionPhotos || {})].filter((r) => Array.isArray(r));
+  };
+  function stockInfo(name) {
+    const m = Object.hasOwn(S.site.placeholders || {}, name) ? S.site.placeholders[name] : null;
+    if (!m || !m.file || !Array.isArray(m.sizes) || !m.sizes.length) return null;
+    return { stock: true, src: `/${m.file}-${pickSize(m.sizes, 480)}.webp`, title: m.caption || name, sub: `Stock photo${m.label ? ` · ${m.label}` : ''}`, tall: m.h > m.w };
+  }
+  function refInfo(r) {
+    if (isStock(r)) return stockInfo(r.slice(12)) || { stock: true, missing: true, title: `Stock photo “${r.slice(12)}”`, sub: 'Not found. Remove it and pick another.' };
+    const p = Array.isArray(r) ? bySlug(r[0]) : null;
+    const ph = p?.photos?.[r[1]];
+    if (ph) return { src: thumbSrc(ph, 480), title: p.title, sub: `Photo ${r[1] + 1}${ph.caption ? ` · ${ph.caption}` : ''}`, tall: ph.h > ph.w };
+    return { missing: true, title: p?.title || (Array.isArray(r) ? String(r[0]) : 'Unknown photo'), sub: 'This photo no longer exists. Remove it and pick another.' };
+  }
+  const refThumb = (f) => `${f.src ? `<img src="${esc(f.src)}" alt="" loading="lazy">` : `<span class="gone" title="Missing photo">${ic('alert')}</span>`}${f.stock ? '<span class="badge badge--stock">Stock</span>' : ''}`;
+
+  // The photo chooser: every project photo, grouped by project, then the stock photos. A sheet from the bottom on
+  // phones, a dialog on bigger screens. multiple: toggle photos in and out of a list; otherwise pick one and close.
+  let closeChooser = null;
+  function openChooser({ title, multiple, chosenAt, toggle, pick, status, onClose }) {
+    const groups = S.projects.filter((p) => p.photos.length).map((p) => ({
+      title: p.title, note: plural(p.photos.length, 'photo'),
+      items: p.photos.map((ph, i) => ({ ref: [p.slug, i], src: thumbSrc(ph, 480), label: `${p.title}, photo ${i + 1}${ph.caption ? `: ${ph.caption}` : ''}`, tall: ph.h > ph.w })),
+    }));
+    const stock = Object.keys(S.site.placeholders || {}).map((k) => [k, stockInfo(k)]).filter(([, f]) => f)
+      .map(([k, f]) => ({ ref: `placeholder:${k}`, src: f.src, label: `Stock photo: ${f.title}`, tall: f.tall, stock: true }));
+    if (stock.length) groups.push({ title: 'Stock placeholders', note: 'library photos standing in until you have your own', items: stock, stock: true });
+    const m = document.createElement('div');
+    m.className = 'modal sheet-wrap';
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    m.setAttribute('aria-labelledby', 'chooser-title');
+    m.innerHTML = `<div class="sheet"><div class="sheet-head"><div><h2 id="chooser-title">${esc(title)}</h2><p class="hint" data-status></p></div><button class="circle-btn" type="button" data-close aria-label="Close">${ic('x')}</button></div>
+<div class="sheet-body">${groups.length ? groups.map((g) => `<section class="choose-group${g.stock ? ' choose-group--stock' : ''}"><h3>${esc(g.title)} <span class="dim">${esc(g.note)}</span></h3>
+<div class="choose-grid">${g.items.map((it) => `<button class="choose" type="button" data-ref="${esc(JSON.stringify(it.ref))}" aria-pressed="false" aria-label="${esc(it.label)}" title="${esc(it.label)}"><img src="${esc(it.src)}" alt="" loading="lazy"><span class="on" aria-hidden="true"></span>${it.stock ? '<span class="badge badge--stock">Stock</span>' : ''}${it.tall ? '<span class="tall">Tall</span>' : ''}</button>`).join('')}</div></section>`).join('') : '<p class="empty-note">No photos yet. Add photos to a project first.</p>'}</div>
+<div class="sheet-foot"><p class="sheet-msg" role="status" aria-live="polite" data-msg></p><button class="btn btn--ink btn--sm" type="button" data-close>${multiple ? 'Done' : 'Cancel'}</button></div></div>`;
+    const refresh = () => {
+      for (const b of $$('.choose', m)) {
+        const at = chosenAt(JSON.parse(b.dataset.ref));
+        b.setAttribute('aria-pressed', String(at >= 0));
+        $('.on', b).textContent = at < 0 ? '' : multiple ? String(at + 1) : 'Chosen';
+      }
+      $('[data-status]', m).textContent = status ? status() : '';
+    };
+    const close = () => {
+      if (!m.isConnected) return;
+      m.remove();
+      closeChooser = null;
+      document.documentElement.classList.remove('sheet-open');
+      document.removeEventListener('keydown', onKey, true);
+      onClose?.();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      const all = $$('button:not([disabled])', m);
+      if (!all.length) return;
+      if (e.shiftKey && document.activeElement === all[0]) { e.preventDefault(); all.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === all.at(-1)) { e.preventDefault(); all[0].focus(); }
+    };
+    m.addEventListener('click', (e) => {
+      if (e.target === m || e.target.closest('[data-close]')) { close(); return; }
+      const b = e.target.closest('.choose');
+      if (!b) return;
+      const ref = JSON.parse(b.dataset.ref);
+      if (!multiple) { pick(ref); close(); return; }
+      $('[data-msg]', m).textContent = toggle(ref) || '';
+      refresh();
+    });
+    closeChooser?.();
+    closeChooser = close;
+    document.addEventListener('keydown', onKey, true);
+    document.documentElement.classList.add('sheet-open');
+    document.body.append(m);
+    refresh();
+    $('[data-close]', m).focus();
+  }
+
+  // The "Home page photos" part of Site settings. Changes stay on the page until Save settings is pressed.
+  function homePhotosEditor(root, onChange) {
+    const site = S.site;
+    const hero = site.hero && typeof site.hero === 'object' && !Array.isArray(site.hero) ? site.hero : {};
+    const st = {
+      window: (Array.isArray(hero.window) ? hero.window : []).map(copyRef),
+      pills: [0, 1, 2].map((i) => (Array.isArray(hero.pills?.[i]) ? hero.pills[i] : []).map(copyRef)),
+      section: Object.fromEntries(SECTIONS.map(([k]) => [k, site.sectionPhotos?.[k] ?? null])),
+    };
+    let removed = false;
+    root.innerHTML = `<fieldset class="fieldset home-photos"><legend><h2 id="home-photos-title">Home page photos</h2><p>Choose the photos visitors see on the home page, and the photo for each kind of work on the services page. Any spot left empty uses a project's cover photo automatically.</p></legend>
+<div class="stock-area" data-stock></div>
+<div class="home-block field" data-field="hero.window"><div class="home-head"><div><h3>Big house window</h3><p class="hint">The large photo at the top of the home page, inside the house shape. Up to ${HOME_MAX.window} photos, shown one after another in this order. Drag them, or use the arrows, to change the order. Wide photos look best.</p></div><span class="count" data-count></span></div>
+<p class="err" hidden></p><ol class="slot-list" data-list="window"></ol>
+<div class="btn-row"><button class="btn btn--ghost btn--sm" type="button" data-add="window">Choose photos ${ring('plus')}</button></div></div>
+<div class="home-block field" data-field="hero.pills"><div class="home-head"><div><h3>Photos inside the headline</h3><p class="hint">The small rounded photos in “We build homes, factories &amp; interiors”. Up to ${HOME_MAX.pill} for each word; they take turns.</p></div></div>
+<p class="err" hidden></p><div class="pill-rows">${PILLS.map(([name, sub], i) => `<div class="pill-row"><span class="pill-name">${esc(name)}<small>${esc(sub)}</small></span><ol class="pill-list" data-list="pill-${i}" aria-label="Photos ${esc(sub)}"></ol></div>`).join('')}</div></div>
+<div class="home-block field" data-field="sectionPhotos"><div class="home-head"><div><h3>Section photos</h3><p class="hint">One photo for each spot. “Automatic” uses the cover photo of a project of that kind.</p></div></div>
+<p class="err" hidden></p><ul class="section-grid" data-sections></ul></div></fieldset>`;
+    const listOf = (name) => (name === 'window' ? st.window : st.pills[Number(name.slice(5))]);
+    const maxOf = (name) => (name === 'window' ? HOME_MAX.window : HOME_MAX.pill);
+    const stockCount = () => [...st.window, ...st.pills.flat(), ...Object.values(st.section)].filter(isStock).length;
+
+    function drawStock() {
+      const n = stockCount();
+      if (n) removed = false;
+      $('[data-stock]', root).innerHTML = (n ? `<div class="stockbar" data-stockbar><p><b>${plural(n, 'stock photo')}</b> ${n === 1 ? 'is' : 'are'} in use, marked <span class="badge badge--stock">Stock</span>. They are library photos standing in until you have your own.</p><button class="btn btn--danger-ghost btn--sm" type="button" data-stockall>Remove all stock photos</button></div>
+<div class="confirm-inline card--gold" data-stockconfirm hidden role="alertdialog" aria-labelledby="stock-title" aria-describedby="stock-text"><h3 id="stock-title">Remove all ${plural(n, 'stock photo')}?</h3><p id="stock-text">They come out of the house window, the headline and the section photos. Empty spots then use your project cover photos automatically. The stock pictures stay on file, so they can be added back later.</p>
+<div class="btn-row"><button class="btn btn--ink btn--sm" type="button" data-stockyes>Yes, remove them</button><button class="btn btn--white btn--sm" type="button" data-stockno>Keep them</button></div></div>` : '')
+        + (removed ? '<p class="note-box" role="status" tabindex="-1" data-stockdone><b>Stock photos removed.</b> Empty spots will use project cover photos automatically. Press <b>Save settings</b> at the bottom to put this on the website.</p>' : '');
+    }
+    function drawWindow() {
+      const n = st.window.length;
+      $('[data-list="window"]', root).innerHTML = n ? st.window.map((r, k) => {
+        const f = refInfo(r);
+        return `<li class="slot-row${f.missing ? ' is-missing' : ''}" data-i="${k}"><div class="slot-thumb" draggable="true" title="Drag to move">${refThumb(f)}<span class="pos">${k + 1}</span></div>
+<div class="slot-text"><b>${esc(f.title)}</b><small>${esc(f.sub)}</small></div>
+<div class="slot-actions"><button class="mini mini--icon" type="button" data-move="up" aria-label="Move photo ${k + 1} earlier"${k === 0 ? ' disabled' : ''}>${ic('chevUp')}</button><button class="mini mini--icon" type="button" data-move="down" aria-label="Move photo ${k + 1} later"${k === n - 1 ? ' disabled' : ''}>${ic('chevDown')}</button><button class="mini mini--icon mini--danger" type="button" data-remove aria-label="Remove photo ${k + 1} from the house window" title="Remove">${ic('x')}</button></div></li>`;
+      }).join('') : '<li class="empty-note">No photos chosen. The home page shows the cover photos of your home-page projects here.</li>';
+      $('[data-count]', root).textContent = `${n} of ${HOME_MAX.window}`;
+    }
+    function drawPills() {
+      st.pills.forEach((list, i) => {
+        $(`[data-list="pill-${i}"]`, root).innerHTML = list.map((r, k) => {
+          const f = refInfo(r);
+          return `<li class="pill-slot${f.missing ? ' is-missing' : ''}" data-i="${k}" title="${esc(`${f.title} · ${f.sub}`)}"><div class="pill-thumb" draggable="true">${refThumb(f)}</div><button class="pill-x" type="button" data-remove aria-label="Remove ${esc(f.title)} (${esc(PILLS[i][0])})">${ic('x')}</button></li>`;
+        }).join('') + (list.length ? '' : '<li class="pill-auto">Automatic</li>')
+          + `<li class="pill-add-li"><button class="pill-add" type="button" data-add="pill-${i}" aria-label="Choose photos for ${esc(PILLS[i][0])}" title="Choose photos">${ic('plus')}</button></li>`;
+      });
+    }
+    function drawSections() {
+      $('[data-sections]', root).innerHTML = SECTIONS.map(([k, name, where]) => {
+        const r = st.section[k];
+        const f = r ? refInfo(r) : null;
+        return `<li class="section-card field${f?.missing ? ' is-missing' : ''}" data-field="sectionPhotos.${k}" data-key="${k}"><div class="section-thumb">${f ? refThumb(f) : '<span class="auto">Automatic</span>'}</div>
+<div class="section-text"><b>${esc(name)}</b>${where ? `<small>(${esc(where)})</small>` : ''}<small class="what">${f ? esc(`${f.title} · ${f.sub}`) : 'A project cover photo, picked by the website'}</small>
+<div class="btn-row"><button class="mini" type="button" data-pick="${k}">${f ? 'Change' : 'Choose'}</button>${f ? `<button class="mini" type="button" data-clear="${k}">Use automatic</button>` : ''}</div></div><p class="err" hidden></p></li>`;
+      }).join('');
+    }
+    const draw = () => { drawStock(); drawWindow(); drawPills(); drawSections(); onChange(); };
+
+    function openList(name) {
+      const list = listOf(name);
+      const max = maxOf(name);
+      const i = Number(name.slice(5));
+      openChooser({
+        title: name === 'window' ? 'Photos for the big house window' : `Photos next to “${PILLS[i][0].toLowerCase()}”`,
+        multiple: true,
+        chosenAt: (r) => list.findIndex((x) => sameRef(x, r)),
+        status: () => `${list.length} of ${max} chosen. Tap a photo to add it, tap it again to take it out.`,
+        toggle: (r) => {
+          const at = list.findIndex((x) => sameRef(x, r));
+          if (at >= 0) list.splice(at, 1);
+          else if (list.length >= max) return `${name === 'window' ? 'The house window' : 'Each word in the headline'} holds at most ${max} photos. Take one out first.`;
+          else list.push(copyRef(r));
+          draw();
+          return '';
+        },
+        onClose: () => { draw(); $(`[data-add="${name}"]`, root)?.focus(); },
+      });
+    }
+    function openSection(k) {
+      openChooser({
+        title: `Photo for: ${SECTIONS.find(([x]) => x === k)[1]}`,
+        multiple: false,
+        chosenAt: (r) => (sameRef(st.section[k], r) ? 0 : -1),
+        status: () => 'Tap a photo to use it here.',
+        pick: (r) => { st.section[k] = copyRef(r); },
+        onClose: () => { draw(); $(`[data-pick="${k}"]`, root)?.focus(); },
+      });
+    }
+    function removeStock() {
+      st.window = st.window.filter((r) => !isStock(r));
+      st.pills = st.pills.map((l) => l.filter((r) => !isStock(r)));
+      for (const k of Object.keys(st.section)) if (isStock(st.section[k])) st.section[k] = null;
+      draw();
+      removed = true;
+      drawStock();
+      $('[data-stockdone]', root)?.focus();
+    }
+    root.addEventListener('click', (e) => {
+      const t = e.target.closest('button');
+      if (!t || !root.contains(t)) return;
+      if (t.matches('[data-stockall]')) { $('[data-stockbar]', root).hidden = true; $('[data-stockconfirm]', root).hidden = false; $('[data-stockno]', root).focus(); return; }
+      if (t.matches('[data-stockno]')) { drawStock(); $('[data-stockall]', root)?.focus(); return; }
+      if (t.matches('[data-stockyes]')) { removeStock(); return; }
+      if (t.dataset.add) { openList(t.dataset.add); return; }
+      if (t.dataset.pick) { openSection(t.dataset.pick); return; }
+      if (t.dataset.clear) { st.section[t.dataset.clear] = null; draw(); $(`[data-pick="${t.dataset.clear}"]`, root)?.focus(); return; }
+      const li = t.closest('li[data-i]');
+      const ol = t.closest('[data-list]');
+      if (!li || !ol) return;
+      const name = ol.dataset.list;
+      const list = listOf(name);
+      const k = Number(li.dataset.i);
+      if (t.dataset.move) {
+        const to = t.dataset.move === 'up' ? k - 1 : k + 1;
+        if (to < 0 || to >= list.length) return;
+        move(list, k, to);
+        draw();
+        const row = $(`[data-list="${name}"] li[data-i="${to}"]`, root);
+        (row?.querySelector(`[data-move="${t.dataset.move}"]:not([disabled])`) || row?.querySelector('[data-move]:not([disabled])'))?.focus();
+      } else if (t.matches('[data-remove]')) {
+        list.splice(k, 1);
+        draw();
+        const next = $(`[data-list="${name}"] li[data-i="${Math.min(k, list.length - 1)}"] [data-remove]`, root);
+        (next || $(`[data-add="${name}"]`, root))?.focus();
+      }
+    });
+    sortable($('[data-list="window"]', root), (from, to) => { move(st.window, from, to); draw(); }, 'y');
+    st.pills.forEach((_, i) => sortable($(`[data-list="pill-${i}"]`, root), (from, to) => { move(st.pills[i], from, to); draw(); }));
+    drawStock(); drawWindow(); drawPills(); drawSections();
+    return {
+      key: () => JSON.stringify(st),
+      payload: () => ({ hero: { window: st.window, pills: st.pills }, sectionPhotos: Object.fromEntries(Object.entries(st.section).filter(([, r]) => r !== null)) }),
+    };
+  }
+
   /* ---------- Site settings ---------- */
   function viewSettings() {
     const s = S.site;
     const a = s.address || {};
     const so = s.social || {};
-    let hero = (s.heroSlides || []).map(([slug, i]) => ({ slug, i }));
     view(`<section class="card page-head"><div><span class="tag">Site settings</span><h1>Contact details <span class="dim">and home page.</span></h1>
-<p class="lead">These appear in the header, footer, contact page and Google listing. Optional fields left empty show as “to be added” on the site.</p></div></section>
+<p class="lead">These appear in the header, footer, contact page and Google listing. Optional fields left empty are simply left out on the live site.</p></div></section>
 <form class="form" id="sform" novalidate autocomplete="off">
 <section class="card"><fieldset class="fieldset"><legend><h2>Company</h2></legend>
 <div class="grid-2">${field('name', 'Company name', input('name', s.name, 'type="text" maxlength="80"'))}
@@ -1063,10 +1301,7 @@ ${field('mapsUrl', 'Google Maps link', input('mapsUrl', s.mapsUrl, 'type="url" m
 <div class="grid-2">${field('social.facebook', 'Facebook page', input('social.facebook', so.facebook, 'type="url" maxlength="500"'), { optional: true })}
 ${field('social.instagram', 'Instagram profile', input('social.instagram', so.instagram, 'type="url" maxlength="500"'), { optional: true })}</div>
 </fieldset></section>
-<section class="card"><fieldset class="fieldset" data-field="heroSlides"><legend><h2>Home page hero slides</h2><p>The big rotating photo at the top of the home page. Pick photos from your projects and drag them into order. Wide (landscape) photos look best.</p></legend>
-<p class="err" hidden></p><ol class="hero-list" data-hero></ol>
-<div class="btn-row"><button class="btn btn--ghost btn--sm" type="button" data-addslide>Add a slide ${ring('plus')}</button></div>
-<div class="picker" data-picker hidden></div></fieldset></section>
+<section class="card" id="home-photos" aria-labelledby="home-photos-title" data-home></section>
 <section class="card"><details><summary class="label" style="cursor:pointer">Advanced settings</summary>
 <fieldset class="fieldset" style="margin-top:20px"><div class="grid-2">
 ${field('url', 'Website address', input('url', s.url, 'type="url" maxlength="200"'), { hint: 'Only change this if the domain changes.' })}
@@ -1078,61 +1313,21 @@ ${field('address.country', 'Country code', input('address.country', a.country ||
 <div class="savebar"><span class="state" data-state>No unsaved changes</span><button class="btn btn--ink" type="submit" data-save>Save settings ${ring('check')}</button></div>
 </form>`);
     const form = $('#sform');
-    const heroEl = $('[data-hero]', form);
-    const picker = $('[data-picker]', form);
-    const heroKey = () => JSON.stringify(hero);
+    let home = null;
     let initial = '';
     const stateEl = $('[data-state]', form);
+    const snap = () => formSnapshot(form, home ? home.key() : '');
     const update = () => {
-      const dirty = formSnapshot(form, heroKey()) !== initial;
+      const dirty = snap() !== initial;
       stateEl.textContent = dirty ? 'Unsaved changes' : 'No unsaved changes';
       stateEl.classList.toggle('dirty', dirty);
     };
-    function drawHero() {
-      heroEl.innerHTML = hero.length ? hero.map((h, k) => {
-        const p = bySlug(h.slug);
-        const ph = p?.photos[h.i];
-        return `<li data-i="${k}"><div class="pimg" draggable="true" title="Drag to move">${ph ? `<img src="${thumbSrc(ph, 960)}" alt="">` : ''}<span class="pos">${k + 1}</span><span class="grip" aria-hidden="true">${ic('grip')}</span></div>
-<div class="pbody"><b>${esc(p?.title || h.slug)}</b><small>Photo ${h.i + 1}${ph?.caption ? ` · ${esc(ph.caption)}` : ''}</small>
-<div class="pactions"><button class="mini mini--icon" type="button" data-hact="left" aria-label="Move slide ${k + 1} earlier"${k === 0 ? ' disabled' : ''}>${ic('left')}</button><button class="mini mini--icon" type="button" data-hact="right" aria-label="Move slide ${k + 1} later"${k === hero.length - 1 ? ' disabled' : ''}>${ic('right')}</button><button class="mini mini--danger push" type="button" data-hact="remove" aria-label="Remove slide ${k + 1}">${ic('x')} Remove</button></div></div></li>`;
-      }).join('') : '<li class="empty-note" style="grid-column:1/-1">No slides yet. Add at least one.</li>';
-      if (!picker.hidden) drawPicker();
-      update();
-    }
-    function drawPicker() {
-      picker.innerHTML = S.projects.filter((p) => p.photos.length).map((p) => `<div><h3>${esc(p.title)}</h3><div class="pick-grid">${p.photos.map((ph, i) => {
-        const on = hero.some((h) => h.slug === p.slug && h.i === i);
-        return `<button class="pick" type="button" data-slug="${esc(p.slug)}" data-i="${i}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${esc(p.title)}, photo ${i + 1}" title="${esc(ph.caption)}"><img src="${thumbSrc(ph)}" alt="" loading="lazy">${ph.h > ph.w ? '<span class="portrait">Tall</span>' : ''}</button>`;
-      }).join('')}</div></div>`).join('') + '<div class="btn-row"><button class="btn btn--ink btn--sm" type="button" data-closepicker>Done picking</button></div>';
-    }
-    heroEl.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-hact]');
-      if (!b) return;
-      const k = Number(b.closest('li').dataset.i);
-      if (b.dataset.hact === 'remove') hero.splice(k, 1);
-      else move(hero, k, b.dataset.hact === 'left' ? k - 1 : k + 1);
-      drawHero();
-    });
-    sortable(heroEl, (from, to) => { move(hero, from, to); drawHero(); });
-    $('[data-addslide]', form).addEventListener('click', () => { picker.hidden = !picker.hidden; if (!picker.hidden) { drawPicker(); picker.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
-    picker.addEventListener('click', (e) => {
-      if (e.target.closest('[data-closepicker]')) { picker.hidden = true; return; }
-      const b = e.target.closest('.pick');
-      if (!b) return;
-      const slug = b.dataset.slug;
-      const i = Number(b.dataset.i);
-      const at = hero.findIndex((h) => h.slug === slug && h.i === i);
-      if (at >= 0) hero.splice(at, 1);
-      else if (hero.length >= 12) { showError({ message: 'The home page can rotate through at most 12 slides.', fix: 'Remove a slide before adding another.' }, 'Too many slides'); return; }
-      else hero.push({ slug, i });
-      drawHero();
-    });
+    home = homePhotosEditor($('[data-home]', form), update);
     form.addEventListener('input', update);
     form.addEventListener('change', update);
-    drawHero();
-    initial = formSnapshot(form, heroKey());
+    initial = snap();
     update();
-    dirtyCheck = () => formSnapshot(form, heroKey()) !== initial;
+    dirtyCheck = () => snap() !== initial;
 
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -1147,9 +1342,8 @@ ${field('address.country', 'Country code', input('address.country', a.country ||
         mapsUrl: v('mapsUrl'), geo: { lat: v('geo.lat'), lng: v('geo.lng') },
         social: { facebook: v('social.facebook') || null, instagram: v('social.instagram') || null },
         formEndpoint: v('formEndpoint') || null,
-        heroSlides: hero.map((h) => [h.slug, h.i]),
+        ...home.payload(),
       };
-      if (!hero.length) { markErrors(form, { heroSlides: 'Pick at least one hero slide.' }); return; }
       markErrors(form, {});
       await busy($('[data-save]', form), 'Saving…', async () => {
         try {
@@ -1295,8 +1489,9 @@ ${field('message', 'What changed? <span class="opt">(a short note kept in the si
   }
 
   /* ---------- start ---------- */
-  // Can this browser make WebP pictures? (Safari, and every browser on iPhone and iPad, can't yet.)
-  const canWebp = () => { try { const c = document.createElement('canvas'); c.width = c.height = 2; return c.toDataURL('image/webp').startsWith('data:image/webp'); } catch { return false; } };
+  // Photos are made in the browser: every current browser can do it (Safari with the admin's own WebP encoder).
+  // Only a very old browser can't, so say so up front instead of after someone picks photos.
+  const canMakePhotos = () => typeof createImageBitmap === 'function' && typeof ImageData === 'function' && (canvasWebp() || (typeof WebAssembly === 'object' && typeof WebAssembly.validate === 'function'));
   async function init() {
     setupChrome();
     try { await load(); } catch (e) {
@@ -1305,17 +1500,10 @@ ${field('message', 'What changed? <span class="opt">(a short note kept in the si
       return;
     }
     setupChrome();
-    if (cloud()) {
-      if (!canWebp()) {
-        const w = document.createElement('section');
-        w.className = 'card alert alert--warn';
-        w.innerHTML = `<span class="alert-ic">${ic('alert')}</span><div><h2>Photos can't be added from this browser</h2><p>Changing details and settings works here, but adding photos or choosing a cover needs Google Chrome or Microsoft Edge on a computer or an Android phone. iPhones and iPads can't make the WebP pictures the website uses.</p></div><span></span>`;
-        $('#main').prepend(w);
-      }
-    } else if (!/(Chrome|Chromium|Edg)\//.test(navigator.userAgent)) {
+    if (!canMakePhotos()) {
       const w = document.createElement('section');
       w.className = 'card alert alert--warn';
-      w.innerHTML = `<span class="alert-ic">${ic('alert')}</span><div><h2>Please use Chrome or Edge</h2><p>This admin is made for Google Chrome or Microsoft Edge. In this browser, photos may not be processed correctly.</p></div><span></span>`;
+      w.innerHTML = `<span class="alert-ic">${ic('alert')}</span><div><h2>Photos can't be added from this browser</h2><p>Changing details and settings works here, but this browser is too old to prepare photos for the website. Update it (on an iPhone or iPad: Settings → General → Software Update), or use a recent Chrome, Edge, Firefox or Safari.</p></div><span></span>`;
       $('#main').prepend(w);
     }
     if (!location.hash) history.replaceState(null, '', '#/projects');
